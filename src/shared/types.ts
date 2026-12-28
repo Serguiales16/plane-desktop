@@ -1,0 +1,127 @@
+export type Destination = "Personal" | "UPANGO";
+export type Priority = "none" | "urgent" | "high" | "medium" | "low";
+export type FileData = { name: string; mime: string; data: string }; // raw base64, not data URL
+export type Draft = {
+  title: string;
+  description: string;
+  project: Destination;
+  priority: Priority;
+  date?: string;
+  state?: string;
+  labels?: string[];
+  module?: string;
+  assignee?: string;
+  files?: FileData[];
+};
+export type Option = { id: string; name: string };
+export type Project = Option & {
+  identifier: string;
+  states: Option[];
+  labels: Option[];
+  modules: Option[];
+  members: Option[];
+  defaultState?: string;
+};
+export type Catalog = Partial<Record<Destination, Project>>;
+export type User = { id: string; name: string };
+export type Hit = {
+  id: string;
+  title: string;
+  project: Destination;
+  url: string;
+  key: string;
+  state?: string;
+  labels?: string[];
+  date?: string;
+  externalId?: string;
+};
+export type Action =
+  | "capture"
+  | "voice"
+  | "main"
+  | "search"
+  | "clip"
+  | "screen"
+  | "settings"
+  | "queue"
+  | "today"
+  | "offline";
+export type Settings = {
+  origin: string;
+  workspace: string;
+  profile: string;
+  defaultProject: Destination;
+  theme: "system" | "light" | "dark";
+  startup: boolean;
+  tray: boolean;
+  keys: Record<string, string>;
+  model: "base" | "small";
+  device: string;
+  vocab: string;
+  silence: number;
+};
+export type Row = {
+  id: string;
+  draft: Draft;
+  status:
+    | "pending"
+    | "sending"
+    | "uncertain"
+    | "login"
+    | "error"
+    | "attachment"
+    | "done";
+  remote?: Hit;
+  message?: string;
+  created: number;
+  next?: number;
+  attempts?: number;
+  uploaded?: number;
+  moduleDone?: boolean;
+  projectId?: string;
+};
+export type Snapshot = {
+  settings: Settings;
+  user?: User;
+  catalog: Catalog;
+  rows: Row[];
+  draft?: Draft;
+  errors: string[];
+  readyModels: string[];
+  connected: boolean;
+  updated?: number;
+};
+export type EventData = {
+  action: Action | "cancel" | "refresh" | "progress";
+  text?: string;
+  file?: FileData;
+  progress?: number;
+};
+export interface Bridge {
+  snapshot(): Promise<Snapshot>;
+  configure(settings: Settings, token?: string): Promise<void>;
+  save(draft: Draft | null): Promise<void>;
+  submit(draft: Draft, id: string): Promise<string>;
+  search(text: string, today: boolean): Promise<Hit[]>;
+  retry(id: string): Promise<void>;
+  discard(id: string): Promise<void>;
+  open(url?: string): Promise<void>;
+  external(): Promise<void>;
+  close(): Promise<void>;
+  pick(): Promise<FileData[]>;
+  clip(): Promise<EventData>;
+  screen(): Promise<void>;
+  voice(samples: Float32Array): Promise<string>;
+  cancelVoice(): Promise<void>;
+  model(
+    action: "download" | "import" | "delete",
+    size: "small" | "base",
+  ): Promise<void>;
+  logout(): Promise<void>;
+  listen(cb: (event: EventData) => void): () => void;
+}
+declare global {
+  interface Window {
+    plane: Bridge;
+  }
+}

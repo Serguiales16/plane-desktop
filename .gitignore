@@ -1,0 +1,17 @@
+node_modules/
+dist/
+out/
+release/
+.env*
+*.pem
+*.pfx
+*.db*
+*.log
+*.bin
+*.exe
+*.dll
+*.zip
+.local/
+resources/whisper/
+resources/.whisper-*/
+*.sqlite*

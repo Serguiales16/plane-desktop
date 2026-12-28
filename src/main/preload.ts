@@ -1,0 +1,29 @@
+import { contextBridge, ipcRenderer } from "electron";
+import type { Bridge, EventData } from "../shared/types";
+const api: Bridge = {
+  snapshot: () => ipcRenderer.invoke("snapshot"),
+  configure: (s, k) => ipcRenderer.invoke("configure", s, k),
+  save: (d) => ipcRenderer.invoke("save", d),
+  submit: (d, id) => ipcRenderer.invoke("submit", d, id),
+  search: (q, t) => ipcRenderer.invoke("search", q, t),
+  retry: (id) => ipcRenderer.invoke("retry", id),
+  discard: (id) => ipcRenderer.invoke("discard", id),
+  open: (url) => ipcRenderer.invoke("open", url),
+  external: () => ipcRenderer.invoke("external"),
+  close: () => ipcRenderer.invoke("close"),
+  pick: () => ipcRenderer.invoke("pick"),
+  clip: () => ipcRenderer.invoke("clip"),
+  screen: () => ipcRenderer.invoke("screen"),
+  voice: (p) => ipcRenderer.invoke("voice", p),
+  cancelVoice: () => ipcRenderer.invoke("cancelVoice"),
+  model: (a, m) => ipcRenderer.invoke("model", a, m),
+  logout: () => ipcRenderer.invoke("logout"),
+  listen: (cb) => {
+    const f = (_: unknown, d: EventData) => cb(d);
+    ipcRenderer.on("action", f);
+    return () => {
+      ipcRenderer.off("action", f);
+    };
+  },
+};
+contextBridge.exposeInMainWorld("plane", api);

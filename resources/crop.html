@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-cmVnb24='; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Seleccionar región · Plane Desktop</title>
+  <style nonce="cmVnb24=">
+    :root {font: 15px/1.5 system-ui,sans-serif; color: white; user-select: none; touch-action: none; cursor: crosshair}
+    body {margin: 0; overflow: hidden; background: rgb(5 11 28 / .38); height: 100vh}
+    body.selecting {background: rgb(0 0 0 / .01)}
+    #area {position: fixed; box-shadow: 0 0 0 2px white, 0 0 0 4px #2952ce, 0 0 0 200vmax rgb(5 11 28 / .48); pointer-events: none}
+    #bar {position: fixed; top: 24px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 16px;
+      max-width: calc(100vw - 48px); width: max-content; padding: 8px 10px 8px 18px; border: 1px solid #fff3; border-radius: 12px;
+      background: #171a24; box-shadow: 0 6px 20px #0004; pointer-events: none}
+    .selecting #bar {display: none}
+    small {display: block; font-size: 13px; color: #d3d9e8}
+    button {padding: 0 14px; min-height: 44px; font: inherit; color: inherit; background: #333a4f; border: 0; border-radius: 7px; cursor: pointer; pointer-events: auto}
+    button:hover {background: #47516c} button:focus-visible {outline: 3px solid #87b2ff; outline-offset: 3px}
+    #point {position: fixed; width: 14px; height: 14px; transform: translate(-50%,-50%); border: 2px solid white; outline: 2px solid #1744ad; pointer-events: none}
+    output {position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)}
+  </style>
+</head>
+<body>
+  <div id="area" hidden></div><div id="point" hidden></div>
+  <div id="bar">
+    <div><strong>Arrastra o marca dos esquinas</strong>
+      <small>Un monitor por recorte · Flechas y Enter · Esc para cancelar</small></div>
+    <button type="button">Cancelar</button>
+  </div>
+  <output aria-live="polite"></output>
+</body>
+</html>

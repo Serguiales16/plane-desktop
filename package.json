@@ -1,0 +1,76 @@
+{
+  "name": "plane-desktop",
+  "version": "0.1.0-alpha.1",
+  "private": true,
+  "main": "out/main.cjs",
+  "type": "module",
+  "description": "Cliente personal independiente de Plane con captura local para Windows",
+  "author": "Plane Desktop contributors",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=24.14.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-transform-types --test test/*.test.ts",
+    "build": "npm run typecheck && node scripts/build.mjs && vite build",
+    "dev": "npm run build && electron . --dev",
+    "whisper": "node scripts/whisper.mjs",
+    "win": "npm run build && npm run whisper && electron-builder --win nsis --x64 --publish never"
+  },
+  "build": {
+    "appId": "dev.serguiales.plane.desktop",
+    "productName": "Plane Desktop",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "out/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "resources",
+        "to": "client"
+      }
+    ],
+    "asar": true,
+    "npmRebuild": false,
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "resources/icon.ico",
+      "signAndEditExecutable": false,
+      "artifactName": "Plane-Desktop-${version}-x64.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowElevation": false,
+      "createStartMenuShortcut": true,
+      "createDesktopShortcut": false
+    },
+    "publish": null
+  },
+  "devDependencies": {
+    "@sparticuz/chromium": "158.0.1",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "electron-updater": "6.8.11",
+    "esbuild": "0.28.2",
+    "lucide-react": "1.96.0",
+    "playwright-core": "1.66.1",
+    "prettier": "3.10.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "7.1.2",
+    "unzipper": "0.12.5",
+    "vite": "8.4.6",
+    "zod": "4.6.7"
+  }
+}
