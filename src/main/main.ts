@@ -1,3 +1,4 @@
+import { mcpController, mcpRequest } from "./mcp";
 import { updateController } from "./update-controller";
 import {
   safeStorage,
@@ -353,6 +354,11 @@ function handlers() {
   const none = z.tuple([]),
     one = z.tuple([z.uuid()]);
   handle("snapshot", none, snapshot);
+  handle(
+    "mcp",
+    z.tuple([mcpRequest]),
+    mcpController(store, () => ({ settings: config, account: user()?.id })),
+  );
   handle("update", z.tuple([z.enum(["status","check","download","cancel","install","releases"])]), updateController(local, () => !!active || configuring || quitting));
   handle("compact",z.tuple([z.boolean()]), (small)=>position(small));
   handle(

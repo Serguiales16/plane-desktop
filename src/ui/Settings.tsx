@@ -1,3 +1,4 @@
+import { PlaneMcp } from "./PlaneMcp";
 import { Updates } from "./Updates";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
@@ -6,6 +7,7 @@ import {
   ExternalLink,
   Keyboard,
   Mic,
+  Plug,
   RotateCcw,
   RefreshCw,
   SlidersHorizontal,
@@ -47,6 +49,7 @@ const tabs = [
   ["General", SlidersHorizontal],
   ["Atajos", Keyboard],
   ["Voz", Mic],
+  ["Integraciones", Plug],
   ["Actualizaciones", RefreshCw],
 ] as const;
 
@@ -427,9 +430,16 @@ export function Preferences({
             </label>
           </fieldset>
         )}
-        {tab === 4 && <Updates blocked={busy || modelBusy || voice.busy} />}
+        {tab === 4 && (
+          <PlaneMcp
+            snapshot={snapshot}
+            pendingProfile={busy || s.origin !== snapshot.settings.origin ||
+              s.workspace !== snapshot.settings.workspace || s.profile !== snapshot.settings.profile}
+          />
+        )}
+        {tab === 5 && <Updates blocked={busy || modelBusy || voice.busy} />}
       </main>
-      {tab !== 4 && <footer className="line">
+      {tab < 4 && <footer className="line">
         <span className="grow subtle" role="status">
           {saved
             ? "Ajustes guardados"

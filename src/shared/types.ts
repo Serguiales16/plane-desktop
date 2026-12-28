@@ -100,7 +100,20 @@ export type EventData = {
   file?: FileData;
   progress?: number;
 };
+export type McpRequest =
+  | { action: "status" }
+  | { action: "test"; scope: string; token?: string }
+  | { action: "save" | "replace"; scope: string; token: string }
+  | { action: "delete"; scope: string };
+export type McpResult = {
+  endpoint?: string;
+  scope?: string;
+  saved?: boolean;
+  error?: "format" | "access" | "identity" | "permission" | "network"
+    | "protocol" | "profile" | "storage" | "busy";
+};
 export interface Bridge {
+  mcp(request: McpRequest): Promise<McpResult>;
   update(action: UpdateAction): Promise<UpdateStatus>;
   snapshot(): Promise<Snapshot>;
   configure(
