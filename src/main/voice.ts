@@ -1,3 +1,4 @@
+import { remi } from './remi.ts'
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createReadStream, createWriteStream, lstatSync } from 'node:fs'
@@ -221,12 +222,13 @@ export class Voice {
     })
   }
 
-  async transcribe(samples: Float32Array, settings: Settings): Promise<string> {
+  async transcribe(samples: Float32Array, settings: Settings, deviceKey?:string): Promise<string> {
     return this.exclusive(async signal => {
       const start = performance.now()
       const data = await wav(samples, signal)
       if (!data) return ''
       try {
+        if(settings.engine==='openai')return await remi(deviceKey??'',data,signal)
         const size = settings.model
         const file = this.path(size)
         if (!this.ready().includes(size)) throw new Error('Modelo ausente o dañado. Descárgalo en Ajustes o usa el teclado.')

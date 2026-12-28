@@ -32,6 +32,7 @@ import type {
 } from "../shared/types";
 import { Shell } from "./shell";
 import { Plane } from "./plane";
+import {remi} from "./remi";
 import { Voice } from "./voice";
 import { master, Vault, profileId } from "./vault";
 import { settings, draft, shortcut } from "./validate";
@@ -287,7 +288,7 @@ async function pump() {
     working = false;
   }
 }
-async function configure(s: Settings, k?: string) {
+async function configure(s: Settings, k?: string, deviceKey?:string) {
   if (working || configuring)
     throw Error("Sincronización en curso. Vuelve a intentarlo.");
   configuring = true;
@@ -296,6 +297,9 @@ async function configure(s: Settings, k?: string) {
       old = profile(),
       before = scope(),
       api = client(s, k || undefined);
+    if(s.engine==='openai'){
+      const credential=deviceKey||store.get<string>(p,'stt');if(!credential)throw Error('Emparejamiento de voz necesario');await remi(credential)
+    }
     if (k && api) {
       const who = await api.me(),
         prev = store.get<User>(p, "user");
@@ -308,6 +312,8 @@ async function configure(s: Settings, k?: string) {
       store.put(p + ":" + who.id, "updated", Date.now());
       connected = true;
     } else if (p !== old) connected = false;
+    if(s.engine==='openai'&&deviceKey)store.put(p,'stt',deviceKey)
+    if(s.engine!=='openai')store.remove(p,'stt')
     bind(s);
     config = s;
     current = api;
@@ -353,7 +359,7 @@ function handlers() {
       } catch {
         throw Error(
           key === "configure"
-            ? "Valida tu sesión de Access, tu perfil y tu clave de Plane."
+            ? "Comprueba Access, la clave de Plane y, si usas OpenAI, el enlace de voz con REMI."
             : "Operación no completada. Revisa la configuración y vuelve a intentarlo.",
         );
       }
@@ -364,7 +370,7 @@ function handlers() {
   handle("snapshot", none, snapshot);
   handle(
     "configure",
-    z.tuple([settings, z.string().trim().max(512).optional()]),
+    z.tuple([settings, z.string().trim().max(512).optional(),z.string().regex(/^pd_[A-Za-z0-9_-]{43}$/).optional()]),
     configure,
   );
   handle("save", z.tuple([draft.nullable()]), (d) =>
@@ -484,7 +490,7 @@ function handlers() {
         .instanceof(Float32Array)
         .refine((a) => a.length > 0 && a.length <= 16000 * 180),
     ]),
-    (a) => voice.transcribe(a, config),
+    (a) => voice.transcribe(a, config,store.get<string>(profile(),"stt")),
   );
   handle("cancelVoice", none, () => voice.cancel());
   handle(
@@ -513,7 +519,7 @@ function handlers() {
     try {
       const ses = remote(config);
       web.destroy();
-      store.remove(profile(), "key");
+      store.remove(profile(), "key");store.remove(profile(),"stt"); config.engine="local";store.put("app","settings",config);
       current = undefined;
       connected = false;
       await ses.clearStorageData();

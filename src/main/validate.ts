@@ -19,6 +19,7 @@ export const settings = z.strictObject({
   model: z.enum(["base", "small"]),
   device: z.string().max(500),
   vocab: z.string().max(600),
+  engine: z.enum(["local","openai"]).optional(),
   silence: z.number().min(0).max(120),
 });
 const file = z.strictObject({

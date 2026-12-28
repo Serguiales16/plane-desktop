@@ -59,6 +59,7 @@ export type Settings = {
   device: string;
   vocab: string;
   silence: number;
+  engine?: "local" | "openai";
 };
 export type Row = {
   id: string;
@@ -99,7 +100,7 @@ export type EventData = {
 };
 export interface Bridge {
   snapshot(): Promise<Snapshot>;
-  configure(settings: Settings, token?: string): Promise<void>;
+  configure(settings: Settings, token?: string, deviceKey?: string): Promise<void>;
   save(draft: Draft | null): Promise<void>;
   submit(draft: Draft, id: string): Promise<string>;
   search(text: string, today: boolean): Promise<Hit[]>;

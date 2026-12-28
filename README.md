@@ -19,3 +19,9 @@ La clave de contenido se protege con `safeStorage` (DPAPI bajo Windows). SQLite 
 Node 24.22.3, npm, TypeScript estricto y Electron 45. `npm ci --ignore-scripts`, `npm test`, `npm run build`. Para ejecutar en desarrollo: `npx --no-install install-electron` y `npm run dev`. Para dictado en Windows: `npm run whisper`. Compilación: `npm run win` en Windows x64. `node:sqlite` es parte de Node, no un addon recompilado. El motor y DLL CPU van fuera de ASAR. El comando usa electron-builder sin publicación automática. GitHub Actions ejecuta controles y NSIS; una etiqueta `v` idéntica a la versión de package.json habilita una *prerelease* con hash después de las pruebas. No hay actualización automática: no se activará electron-updater sin firma, editor verificado y canal de confianza. No incluir credenciales en el repositorio.
 
 Ver [contrato](docs/api.md), [ventanas y límites](docs/shell.md) y [voz local](docs/voz.md). Las pruebas sintéticas no certifican el micrófono, la renovación de Access, el teclado español ni un equipo Windows físico. No usar datos de empresa en los ensayos.
+
+### Novedades alfa 2
+
+Dictado opcional mediante GPT-4o Transcribe a través de REMI. Requiere activación del receptor y código de dispositivo independiente. No introduzcas tu clave OpenAI en la aplicación. La alternativa local sigue disponible. [Privacidad y configuración](docs/voz.md).
+
+[Capturas reales del renderizador con datos sintéticos](docs/screenshots/) · [Verificación y límites](docs/verificacion.md)
