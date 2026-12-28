@@ -19,6 +19,41 @@ export function allowedNavigation(raw: string, origin: string, mainFrame: boolea
     (!mainFrame && u.origin === 'https://challenges.cloudflare.com'))
 }
 
+const dashboard = 'https://dash.cloudflare.com'
+const callback = 'https://oauth-callbacks.cloudflareaccess.com/cdn-cgi/access/outbound-oauth-callback'
+
+/** A short-lived navigation grant per web view. No OAuth values are persisted. */
+export class AccessNavigation {
+  private until = 0
+
+  allows(raw: string, origin: string, main: boolean, source: string, now = Date.now()): boolean {
+    if (allowedNavigation(raw, origin, main)) return true
+    if (!main) return false
+    const target = httpsUrl(raw)
+    if (!target) return false
+    if (target.origin === dashboard && target.pathname === '/oauth2/auth') {
+      const from = httpsUrl(source)
+      const q = target.searchParams
+      const unique = (key: string) => q.getAll(key).length === 1 && q.get(key)
+      if (from?.origin === accessOrigin && from.pathname === '/cdn-cgi/access/login/' + new URL(origin).hostname &&
+          unique('redirect_uri') === callback && unique('response_type') === 'code' && unique('state') &&
+          unique('client_id') && unique('code_challenge') && unique('code_challenge_method') === 'S256') {
+        this.until = now + 15 * 60_000
+        return true
+      }
+      if (q.has('redirect_uri') && unique('redirect_uri') !== callback) return false
+    }
+    if (now >= this.until) return false
+    if (target.origin + target.pathname === callback) return true
+    return target.origin === dashboard && /^\/(?:login|oauth2|two-factor|mfa|cdn-cgi)(?:\/|$)/.test(target.pathname)
+  }
+
+  committed(raw: string, origin: string) {
+    const dest = httpsUrl(raw)?.origin
+    if (dest === origin || dest === accessOrigin) this.until = 0
+  }
+}
+
 /** External links require a second, native confirmation. No Access callbacks or credentials. */
 export function externalLink(raw: string, origin: string): URL | undefined {
   const u = httpsUrl(raw)

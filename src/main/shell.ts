@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { EventData, FileData, Settings } from '../shared/types.ts'
-import { allowedNavigation, externalLink, fitBounds, httpsUrl, safeDownload, workspacePath } from './shell-policy.ts'
+import { accessOrigin, AccessNavigation, externalLink, fitBounds, httpsUrl, safeDownload, workspacePath } from './shell-policy.ts'
 import { selectRegion } from './shell-crop.ts'
 
 const isolated = {
@@ -44,6 +44,7 @@ export class Shell {
   private offline = false
   private destroyed = false
   private prompting = false
+  private readonly access = new AccessNavigation()
   private timer?: ReturnType<typeof setTimeout>
   private crop?: AbortController
 
@@ -195,7 +196,7 @@ export class Shell {
   }
 
   private load(url: string) {
-    if (this.destroyed || !this.view || !allowedNavigation(url, this.origin, true)) return
+    if (this.destroyed || !this.view || !this.access.allows(url, this.origin, true, this.view.webContents.getURL())) return
     this.view.setVisible(true)
     this.offline = false
     // did-fail-load handles errors; avoid logging URLs, including Access callbacks.
@@ -260,19 +261,29 @@ export class Shell {
     this.session.on('will-download', this.download)
     wc.on('will-attach-webview', event => event.preventDefault())
     wc.on('will-frame-navigate', e => {
-      if (allowedNavigation(e.url, this.origin, e.isMainFrame)) return
+      if (this.access.allows(e.url, this.origin, e.isMainFrame, wc.getURL())) return
       e.preventDefault()
-      if (e.isMainFrame && (!e.initiator || e.initiator === wc.mainFrame)) void this.external(e.url)
+      if (e.isMainFrame && (!e.initiator || e.initiator === wc.mainFrame)) {
+        const source = httpsUrl(wc.getURL())?.origin
+        if (source === accessOrigin || source === 'https://dash.cloudflare.com') {
+          if (!this.prompting && win.isFocused()) {
+            this.prompting = true
+            void dialog.showMessageBox(win, { type: 'warning', message: 'No se pudo continuar el inicio de sesión',
+              detail: 'Cloudflare solicitó un destino no permitido. Pulsa F5 para volver a intentarlo.', buttons: ['Aceptar'] })
+              .catch(() => {}).finally(() => { this.prompting = false })
+          }
+        } else void this.external(e.url)
+      }
     })
     wc.on('will-redirect', e => {
-      if (!allowedNavigation(e.url, this.origin, e.isMainFrame)) {
+      if (!this.access.allows(e.url, this.origin, e.isMainFrame, wc.getURL())) {
         e.preventDefault()
         if (e.isMainFrame) this.failed()
       }
     })
     wc.setWindowOpenHandler(({url, postBody}) => {
       if (!postBody && wc.isFocused()) {
-        if (allowedNavigation(url, this.origin, true)) setImmediate(() => this.load(url))
+        if (this.access.allows(url, this.origin, true, wc.getURL())) setImmediate(() => this.load(url))
         else void this.external(url)
       }
       return {action: 'deny'}
@@ -282,7 +293,8 @@ export class Shell {
     })
     wc.on('render-process-gone', this.failed)
     wc.on('did-navigate', (_e, url, status) => {
-      if (!allowedNavigation(url, this.origin, true) || status >= 500) return this.failed()
+      if (!this.access.allows(url, this.origin, true, wc.getURL()) || status >= 500) return this.failed()
+      this.access.committed(url, this.origin)
       if (status >= 200 && status < 400) this.remember(url)
     })
     wc.on('did-navigate-in-page', (_e, url, main) => { if (main) this.remember(url) })
