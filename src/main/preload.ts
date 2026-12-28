@@ -10,6 +10,7 @@ const api: Bridge = {
   discard: (id) => ipcRenderer.invoke("discard", id),
   open: (url) => ipcRenderer.invoke("open", url),
   external: () => ipcRenderer.invoke("external"),
+  compact: (small) => ipcRenderer.invoke("compact",small),
   close: () => ipcRenderer.invoke("close"),
   pick: () => ipcRenderer.invoke("pick"),
   clip: () => ipcRenderer.invoke("clip"),

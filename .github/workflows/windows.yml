@@ -44,6 +44,24 @@ jobs:
           $p = Start-Process "$root\win-unpacked\Plane Desktop.exe" -ArgumentList '--smoke' -PassThru
           if (!$p.WaitForExit(45000)) { $p.Kill(); throw 'Desktop smoke timeout' }
           if ($p.ExitCode -ne 0) {throw "Desktop exit $($p.ExitCode)"}
+      - name: Checksum for private manual test
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.event.repository.private
+        shell: pwsh
+        run: |
+          $exe = @(Get-ChildItem release/unsigned/Plane-Desktop-*-x64-unsigned.exe)
+          if ($exe.Count -ne 1) {throw 'Expected one private test installer'}
+          $hash = (Get-FileHash $exe[0].FullName -Algorithm SHA256).Hash.ToLower()
+          "$hash  $($exe[0].Name)" | Set-Content release/unsigned/SHA256SUMS.txt -Encoding ascii
+          "NSIS SHA256: $hash" >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.event.repository.private
+        with:
+          name: Plane-Desktop-x64-private-test
+          path: |
+            release/unsigned/Plane-Desktop-*-x64-unsigned.exe
+            release/unsigned/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7
       - name: Verify the shipped binaries again before hashing
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh

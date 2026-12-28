@@ -108,6 +108,7 @@ export interface Bridge {
   discard(id: string): Promise<void>;
   open(url?: string): Promise<void>;
   external(): Promise<void>;
+  compact(small:boolean): Promise<void>;
   close(): Promise<void>;
   pick(): Promise<FileData[]>;
   clip(): Promise<EventData>;

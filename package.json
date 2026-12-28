@@ -1,6 +1,6 @@
 {
   "name": "plane-desktop",
-  "version": "0.1.0-alpha.2",
+  "version": "0.1.0-alpha.3",
   "private": true,
   "main": "out/main.cjs",
   "type": "module",
@@ -35,7 +35,16 @@
       {
         "from": "resources",
         "to": "client",
-        "filter": ["crop.html", "icon.ico", "icon.png", "Plane-*.txt", "whisper/whisper-cli.exe", "whisper/*.dll", "whisper/LICENSE.txt", "whisper/manifest.json"]
+        "filter": [
+          "crop.html",
+          "icon.ico",
+          "icon.png",
+          "Plane-*.txt",
+          "whisper/whisper-cli.exe",
+          "whisper/*.dll",
+          "whisper/LICENSE.txt",
+          "whisper/manifest.json"
+        ]
       }
     ],
     "asar": true,
@@ -47,7 +56,9 @@
       "icon": "resources/icon.ico",
       "signAndEditExecutable": true,
       "signExecutable": false,
-      "signExts": ["!whisper-cli.exe"],
+      "signExts": [
+        "!whisper-cli.exe"
+      ],
       "artifactName": "Plane-Desktop-${version}-x64-unsigned.${ext}"
     },
     "nsis": {

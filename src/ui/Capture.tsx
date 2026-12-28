@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useLayoutEffect,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import {
   AlignLeft,
   AudioLines,
@@ -15,6 +21,7 @@ import {
   Paperclip,
   Scan,
   Signal,
+  SquarePen,
   Tags,
   Trash2,
   UserRound,
@@ -134,11 +141,14 @@ export function Capture({
   warning: string;
   warn: (s: string) => void;
   submitting: boolean;
-  send: (mode: string) => void;
+  send: (mode: string, chosen: Destination) => void;
   clip: () => void;
   addFiles: (files: FileData[]) => void;
   selectProject: (project: Destination) => void;
 }) {
+  const [details, setDetails] = useState(false);
+  // A restored draft or speech hint is never an explicit selection.
+  const [choice, setChoice] = useState<Destination>();
   const [mode, setMode] = useState("close");
   useEffect(() => {
     if (editor.state === "clean") expand(false);
@@ -151,7 +161,23 @@ export function Capture({
   const area = useRef<HTMLTextAreaElement>(null);
   const { draft, update, state } = editor;
   const { catalog, settings } = snapshot;
-  const project = catalog[draft.project];
+  const chosen = details && choice === draft.project ? choice : undefined;
+  const project = chosen ? catalog[chosen] : undefined;
+  const compact =
+    !details &&
+    !voice.busy &&
+    !voice.preview &&
+    !draft.files?.length &&
+    !warning;
+  useLayoutEffect(() => {
+    void api.compact(compact).catch(report);
+  }, [compact]);
+  useLayoutEffect(() => {
+    document.getElementById("title")?.focus();
+  }, []);
+  useEffect(() => {
+    if (choice && choice !== draft.project) setChoice(undefined);
+  }, [draft.project, choice]);
   const { lost, next } = validate(draft, project);
   const invalid = !!project && !!lost.length;
   const disabled = submitting || voice.busy || picking;
@@ -162,10 +188,58 @@ export function Capture({
   const selected =
     project?.labels.filter((o) => draft.labels?.includes(o.id)) ?? [];
   const focus = () =>
-    requestAnimationFrame(() => document.getElementById("title")?.focus());
+    document.getElementById("title")?.focus();
   useEffect(() => {
     if (draft.description) expand(true);
   }, [draft.description]);
+  function choose(p: Destination) {
+    if (disabled || !details) return;
+    setChoice(p);
+    selectProject(p);
+    focus();
+  }
+  useLayoutEffect(() => {
+    function key(e: globalThis.KeyboardEvent) {
+      if (
+        !details ||
+        disabled ||
+        e.isComposing ||
+        e.keyCode === 229 ||
+        e.repeat ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.shiftKey ||
+        e.getModifierState("AltGraph") ||
+        document.querySelector("dialog[open]")
+      )
+        return;
+      if (e.altKey && (e.key === "1" || e.key === "2")) {
+        e.preventDefault();
+        choose(e.key === "1" ? "Personal" : "UPANGO");
+      } else if (
+        !e.altKey &&
+        e.target instanceof Element &&
+        e.target.matches("#title,.segments button") &&
+        ["ArrowDown", "ArrowUp", "ArrowRight", "ArrowLeft"].includes(e.key)
+      ) {
+        e.preventDefault();
+        choose(
+          chosen
+            ? chosen === "Personal"
+              ? "UPANGO"
+              : "Personal"
+            : e.key === "ArrowUp" || e.key === "ArrowRight"
+              ? "UPANGO"
+              : "Personal",
+        );
+      }
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  });
+  function confirm() {
+    if (chosen && canSend) send(mode, chosen);
+  }
   function showDescription() {
     expand(true);
     requestAnimationFrame(() => area.current?.focus());
@@ -182,12 +256,16 @@ export function Capture({
     if (multiline && (!e.ctrlKey || e.shiftKey)) return;
     e.preventDefault();
     if (e.repeat || disabled) return;
+    if (!details) {
+      if (draft.title.trim()) setDetails(true);
+      return;
+    }
     if (e.shiftKey) {
       update({ description: draft.description + "\n" });
       showDescription();
       return;
     }
-    if (canSend) send(mode);
+    confirm();
   }
   async function pick() {
     setPicking(true);
@@ -202,38 +280,74 @@ export function Capture({
   }
   return (
     <>
-      <main className="capture">
-        <div className="line wrap destination">
-          <div className="segments" aria-label="Destino" role="group">
-            {(["Personal", "UPANGO"] as const).map((p, i) => (
-              <button
-                key={p}
-                disabled={disabled}
-                aria-pressed={draft.project === p}
-                title={`${p} · Alt + ${i + 1}`}
-                aria-keyshortcuts={`Alt+${i + 1}`}
-                onClick={() => {
-                  selectProject(p);
-                  focus();
-                }}
-              >
-                {i ? <BriefcaseBusiness /> : <UserRound />}
-                {p}
-                <kbd>Alt {i + 1}</kbd>
-              </button>
-            ))}
-          </div>
-          <span className="grow" />
-          <span className="subtle line">
-            {draft.project === "UPANGO" ? "UPANGO · Solo Plane" : "Solo Plane"}
-          </span>
+      <main className={`capture ${compact ? "launcher" : "expanded"}`}>
+        <div className="prompt line">
+          <SquarePen aria-hidden="true" />
+          <input
+            id="title"
+            maxLength={255}
+            aria-label="Título"
+            autoFocus
+            autoComplete="off"
+            placeholder="¿Qué necesitas hacer?"
+            disabled={disabled}
+            value={draft.title}
+            onChange={(e) => update({ title: e.target.value })}
+            onKeyDown={(e) => enter(e)}
+          />
+          {!details && (
+            <button
+              className="advance"
+              title="Elegir proyecto"
+              disabled={disabled || !draft.title.trim()}
+              onClick={() => {
+                setDetails(true);
+                focus();
+              }}
+            >
+              Continuar <CornerDownLeft />
+            </button>
+          )}
         </div>
+        {details && (
+          <section className="reveal">
+            <p className="subtle" role="status">
+              {chosen
+                ? "Proyecto"
+                : "Elige un proyecto con las flechas, el ratón o un atajo"}
+            </p>
+            <div className="line wrap destination">
+              <div className="segments" aria-label="Destino" role="group">
+                {(["Personal", "UPANGO"] as const).map((p, i) => (
+                  <button
+                    key={p}
+                    disabled={disabled}
+                    aria-pressed={chosen === p}
+                    title={`${p} · Alt + ${i + 1}`}
+                    aria-keyshortcuts={`Alt+${i + 1}`}
+                    onClick={() => {
+                      choose(p);
+                    }}
+                  >
+                    {i ? <BriefcaseBusiness /> : <UserRound />}
+                    {p}
+                    <kbd>Alt {i + 1}</kbd>
+                  </button>
+                ))}
+              </div>
+              <span className="grow" />
+              <span className="subtle line">
+                {chosen === "UPANGO" ? "UPANGO · Solo Plane" : "Solo Plane"}
+              </span>
+            </div>
+          </section>
+        )}
         {oversized && (
           <Notice alert>
             Máximo de 255 caracteres en el título y 100 000 en la descripción.
           </Notice>
         )}
-        {!project && (
+        {chosen && !project && (
           <Notice alert>
             Proyecto {draft.project} no disponible. Conserva el borrador o{" "}
             <button className="link" onClick={() => navigate("settings")}>
@@ -256,39 +370,28 @@ export function Capture({
           </Notice>
         )}
         <div className="composer">
-          <input
-            id="title"
-            maxLength={255}
-            aria-label="Título"
-            autoFocus
-            autoComplete="off"
-            placeholder="Título de la tarea"
-            disabled={disabled}
-            value={draft.title}
-            onChange={(e) => update({ title: e.target.value })}
-            onKeyDown={(e) => enter(e)}
-          />
-          {description ? (
-            <textarea
-              ref={area}
-              maxLength={100000}
-              aria-label="Descripción"
-              rows={3}
-              disabled={disabled}
-              placeholder="Añade contexto, enlaces o notas…"
-              value={draft.description}
-              onChange={(e) => update({ description: e.target.value })}
-              onKeyDown={(e) => enter(e, true)}
-            />
-          ) : (
-            <button
-              className="description"
-              disabled={disabled}
-              onClick={showDescription}
-            >
-              <AlignLeft /> Añadir descripción
-            </button>
-          )}
+          {details &&
+            (description ? (
+              <textarea
+                ref={area}
+                maxLength={100000}
+                aria-label="Descripción"
+                rows={3}
+                disabled={disabled}
+                placeholder="Añade contexto, enlaces o notas…"
+                value={draft.description}
+                onChange={(e) => update({ description: e.target.value })}
+                onKeyDown={(e) => enter(e, true)}
+              />
+            ) : (
+              <button
+                className="description"
+                disabled={disabled}
+                onClick={showDescription}
+              >
+                <AlignLeft /> Añadir descripción
+              </button>
+            ))}
           {!!draft.files?.length && (
             <div className="line wrap files">
               {draft.files.map((file, i) => (
@@ -314,7 +417,7 @@ export function Capture({
                 disabled={disabled}
                 action={() => void voice.toggle()}
               >
-                {voice.online?"Dictar · OpenAI":"Dictar"}
+                {voice.online ? "Dictar · OpenAI" : "Dictar"}
               </Tool>
               <span className="divider" />
               <Tool
@@ -356,8 +459,8 @@ export function Capture({
         {voice.preview && (
           <details className="transcript">
             <summary>
-              <AudioLines /> Transcripción {voice.online?'OpenAI':'local'} · {voice.preview.ms} ms{" "}
-              <ChevronDown />
+              <AudioLines /> Transcripción {voice.online ? "OpenAI" : "local"} ·{" "}
+              {voice.preview.ms} ms <ChevronDown />
             </summary>
             <textarea
               disabled={disabled}
@@ -385,109 +488,113 @@ export function Capture({
             </div>
           </details>
         )}
-        <fieldset className="properties" disabled={disabled}>
-          <Choice
-            icon={CircleDashed}
-            label="Estado"
-            options={project?.states ?? []}
-            value={draft.state}
-            placeholder={
-              project?.states.find((o) => o.id === project.defaultState)
-                ?.name ?? "Predeterminado"
-            }
-            change={(state) => update({ state })}
-          />
-          <Choice
-            icon={Signal}
-            label="Prioridad"
-            options={Object.entries(priorities)
-              .slice(1)
-              .map(([id, name]) => ({ id, name }))}
-            placeholder={priorities.none}
-            value={draft.priority === "none" ? undefined : draft.priority}
-            change={(p) => update({ priority: (p ?? "none") as Priority })}
-          />
-          <label className="field">
-            <span>
-              <CalendarDays />
-              Vencimiento
-            </span>
-            <input
-              type="date"
-              aria-label="Vencimiento"
-              value={draft.date ?? ""}
-              onChange={(e) => update({ date: e.target.value || undefined })}
+        {details && (
+          <fieldset className="properties reveal" disabled={disabled}>
+            <Choice
+              icon={CircleDashed}
+              label="Estado"
+              options={project?.states ?? []}
+              value={draft.state}
+              placeholder={
+                project?.states.find((o) => o.id === project.defaultState)
+                  ?.name ?? "Predeterminado"
+              }
+              change={(state) => update({ state })}
             />
-          </label>
-          <div className="field">
-            <span>
-              <Tags />
-              Etiquetas
-            </span>
-            <button
-              className="outline"
-              aria-label="Elegir etiquetas"
-              disabled={!project?.labels.length}
-              onClick={() => {
-                setFilter("");
-                setLabels(true);
-              }}
-            >
-              <span className="truncate grow">
-                {selected.map((o) => o.name).join(", ") || "Sin etiquetas"}
+            <Choice
+              icon={Signal}
+              label="Prioridad"
+              options={Object.entries(priorities)
+                .slice(1)
+                .map(([id, name]) => ({ id, name }))}
+              placeholder={priorities.none}
+              value={draft.priority === "none" ? undefined : draft.priority}
+              change={(p) => update({ priority: (p ?? "none") as Priority })}
+            />
+            <label className="field">
+              <span>
+                <CalendarDays />
+                Vencimiento
               </span>
-              <ChevronDown />
-            </button>
-          </div>
-          <Choice
-            icon={Layers}
-            label="Módulo"
-            options={project?.modules ?? []}
-            placeholder="Sin módulo"
-            value={draft.module}
-            change={(module) => update({ module })}
-          />
-          <Choice
-            icon={UserRoundPlus}
-            label="Responsable"
-            options={project?.members ?? []}
-            placeholder="Sin asignar"
-            value={draft.assignee}
-            change={(assignee) => update({ assignee })}
-          />
-        </fieldset>
+              <input
+                type="date"
+                aria-label="Vencimiento"
+                value={draft.date ?? ""}
+                onChange={(e) => update({ date: e.target.value || undefined })}
+              />
+            </label>
+            <div className="field">
+              <span>
+                <Tags />
+                Etiquetas
+              </span>
+              <button
+                className="outline"
+                aria-label="Elegir etiquetas"
+                disabled={!project?.labels.length}
+                onClick={() => {
+                  setFilter("");
+                  setLabels(true);
+                }}
+              >
+                <span className="truncate grow">
+                  {selected.map((o) => o.name).join(", ") || "Sin etiquetas"}
+                </span>
+                <ChevronDown />
+              </button>
+            </div>
+            <Choice
+              icon={Layers}
+              label="Módulo"
+              options={project?.modules ?? []}
+              placeholder="Sin módulo"
+              value={draft.module}
+              change={(module) => update({ module })}
+            />
+            <Choice
+              icon={UserRoundPlus}
+              label="Responsable"
+              options={project?.members ?? []}
+              placeholder="Sin asignar"
+              value={draft.assignee}
+              change={(assignee) => update({ assignee })}
+            />
+          </fieldset>
+        )}
       </main>
-      <footer className="line wrap">
-        <span className="subtle grow" role="status">
-          {
+      {details && (
+        <footer className="line wrap">
+          <span className="subtle grow" role="status">
             {
-              clean: "Borrador",
-              dirty: "Guardando borrador…",
-              saved: "Borrador local",
-              failed: "Borrador sin guardar",
-            }[state]
-          }
-        </span>
-        <select
-          aria-label="Después de crear"
-          value={mode}
-          disabled={disabled}
-          onChange={(e) => setMode(e.target.value)}
-        >
-          <option value="close">Cerrar al crear</option>
-          <option value="another">Crear otra</option>
-          <option value="open">Abrir en Plane</option>
-        </select>
-        <button
-          className="primary"
-          disabled={!canSend}
-          onClick={() => send(mode)}
-          title="Enter en el título · Ctrl + Enter en la descripción"
-        >
-          {submitting ? "Guardando…" : "Crear tarea"}
-          <CornerDownLeft />
-        </button>
-      </footer>
+              {
+                clean: "Borrador",
+                dirty: "Guardando borrador…",
+                saved: "Borrador local",
+                failed: "Borrador sin guardar",
+              }[state]
+            }
+          </span>
+          <select
+            aria-label="Después de crear"
+            value={mode}
+            disabled={disabled}
+            onChange={(e) => setMode(e.target.value)}
+          >
+            <option value="close">Cerrar al crear</option>
+            <option value="another">Crear otra</option>
+            <option value="open">Abrir en Plane</option>
+          </select>
+          <button
+            className="primary"
+            disabled={!canSend}
+            onClick={confirm}
+            title="Enter en el título · Ctrl + Enter en la descripción"
+          >
+            {submitting ? "Guardando…" : "Crear tarea"}
+            <CornerDownLeft />
+          </button>
+        </footer>
+      )}
       {labels && (
         <Modal title="Etiquetas" close={() => setLabels(false)}>
           <input
@@ -532,6 +639,8 @@ export function Capture({
           label="Descartar"
           confirm={() => {
             setDiscard(false);
+            setChoice(undefined);
+            setDetails(false);
             voice.setPreview(undefined);
             warn("");
             expand(false);

@@ -244,21 +244,7 @@ export function Preferences({
           <fieldset disabled={busy}>
             <h2>Preferencias del dispositivo</h2>
             <div className="two">
-              <label className="field">
-                Destino predeterminado
-                <select
-                  value={s.defaultProject}
-                  onChange={(e) =>
-                    patch({
-                      defaultProject: e.target
-                        .value as Settings["defaultProject"],
-                    })
-                  }
-                >
-                  <option>Personal</option>
-                  <option value="UPANGO">UPANGO · Solo Plane</option>
-                </select>
-              </label>
+              <p>Selecciona un proyecto en cada captura con las flechas, Alt + 1 o Alt + 2. Ninguno se elige automáticamente.</p>
               <label className="field">
                 Tema local
                 <select
@@ -328,7 +314,7 @@ export function Preferences({
                   keys: Object.fromEntries(
                     Object.entries(defaults).map(([k, v]) => [
                       k,
-                      "Ctrl+Alt+" + v,
+                      (k === "capture" ? "Alt+" : "Ctrl+Alt+") + v,
                     ]),
                   ),
                 })

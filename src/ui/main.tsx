@@ -158,7 +158,7 @@ function App({ snapshot, refresh }: { snapshot: Snapshot; refresh: Refresh }) {
     }
   }
   const open = (url?: string) => void close(url, true);
-  async function save(s: Settings, token?: string, deviceKey?:string) {
+  async function save(s: Settings, token?: string, deviceKey?: string) {
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
@@ -171,10 +171,13 @@ function App({ snapshot, refresh }: { snapshot: Snapshot; refresh: Refresh }) {
       setBusy(false);
     }
   }
-  async function send(mode: string) {
+  async function send(mode: string, chosen: Destination) {
     if (
       lock.current ||
       voice.active.current !== "idle" ||
+      !chosen ||
+      chosen !== editor.current.current.project ||
+      !snapshot.catalog[chosen] ||
       !editor.current.current.title.trim()
     )
       return;
@@ -186,7 +189,7 @@ function App({ snapshot, refresh }: { snapshot: Snapshot; refresh: Refresh }) {
       voice.setPreview(undefined);
       warn("");
       setReceipt(id);
-      if (mode !== "another") newSession((v) => v + 1);
+      newSession((v) => v + 1);
       void refresh().catch(report);
       if (mode === "another") focus();
       else if (mode === "open") {
@@ -237,6 +240,7 @@ function App({ snapshot, refresh }: { snapshot: Snapshot; refresh: Refresh }) {
       void voice.toggle();
       return;
     }
+    if (data.action === "capture") newSession((v) => v + 1);
     if (data.action === "main") return open();
     if (data.action === "screen") {
       void api.screen().catch(report);
@@ -263,20 +267,11 @@ function App({ snapshot, refresh }: { snapshot: Snapshot; refresh: Refresh }) {
         voice.cancel();
         focus();
       } else void close();
-    } else if (
-      page === "capture" &&
-      e.altKey &&
-      !e.ctrlKey &&
-      !e.shiftKey &&
-      !e.metaKey &&
-      !e.getModifierState("AltGraph") &&
-      ["1", "2"].includes(e.key)
-    ) {
-      e.preventDefault();
-      selectProject(e.key === "1" ? "Personal" : "UPANGO");
-      focus();
     }
   }
+  useLayoutEffect(() => {
+    if (page !== "capture") void api.compact(false).catch(report);
+  }, [page]);
   useLayoutEffect(() => {
     receive = event;
     for (const data of backlog.splice(0)) event(data);
@@ -379,7 +374,7 @@ function App({ snapshot, refresh }: { snapshot: Snapshot; refresh: Refresh }) {
             submitting={busy}
             selectProject={selectProject}
             addFiles={addFiles}
-            send={(mode) => void send(mode)}
+            send={(mode, chosen) => void send(mode, chosen)}
             clip={() => void api.clip().then(paste).catch(report)}
           />
         </>

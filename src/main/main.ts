@@ -54,11 +54,11 @@ const defaults: Settings = {
   workspace: "personal",
   profile: "Personal",
   defaultProject: "Personal",
-  theme: "system",
+  theme: "dark",
   startup: false,
   tray: true,
   keys: {
-    capture: "Ctrl+Alt+Space",
+    capture: "Alt+Space",
     voice: "Ctrl+Alt+V",
     main: "Ctrl+Alt+P",
     search: "Ctrl+Alt+F",
@@ -108,20 +108,17 @@ function client(s = config, token?: string) {
 const emit = (event: EventData) => {
   if (ready && !local.isDestroyed()) local.webContents.send("action", event);
 };
+let compact = true;
+function position(small: boolean, opening = false) {
+  compact = small;
+  const area = (opening || !local.isVisible() ? screen.getDisplayNearestPoint(screen.getCursorScreenPoint()) : screen.getDisplayMatching(local.getBounds())).workArea;
+  const width = Math.min(area.width, 760), height = Math.min(area.height, small ? 212 : 672);
+  local.setBounds({ x: area.x + Math.round((area.width-width)/2), y:area.y + Math.round((area.height-height)/2), width, height });
+}
 function show(e: EventData) {
   if (!ready) return;
-  const area = screen.getDisplayNearestPoint(
-    screen.getCursorScreenPoint(),
-  ).workArea;
-  const [w, h] = local.getSize(),
-    width = Math.min(area.width, w),
-    height = Math.min(area.height, h);
-  local.setBounds({
-    x: area.x + Math.round((area.width - width) / 2),
-    y: area.y + Math.round((area.height - height) / 2),
-    width,
-    height,
-  });
+  position(e.action === "capture" && compact, true);
+  if (local.isMinimized()) local.restore();
   local.show();
   local.focus();
   emit(e);
@@ -368,6 +365,7 @@ function handlers() {
   const none = z.tuple([]),
     one = z.tuple([z.uuid()]);
   handle("snapshot", none, snapshot);
+  handle("compact",z.tuple([z.boolean()]), (small)=>position(small));
   handle(
     "configure",
     z.tuple([settings, z.string().trim().max(512).optional(),z.string().regex(/^pd_[A-Za-z0-9_-]{43}$/).optional()]),
@@ -539,14 +537,18 @@ async function boot() {
   )
     throw Error("No hay almacén protegido");
   store = new Vault(join(dir, "local.sqlite"), master(dir, safeStorage));
-  config = store.get("app", "settings") ?? defaults;
+  config = store.get<Settings>("app", "settings") ?? structuredClone(defaults);
+  // Migrate only the previous factory binding, and only once per device.
+  const migrate = !store.get("app", "launcherV3") && config.keys.capture === "Ctrl+Alt+Space";
   const ses = session.fromPartition("local-ui");
   local = new BrowserWindow({
     icon,
     width: 760,
     height: 620,
     minWidth: 430,
-    minHeight: 400,
+    minHeight: 170,
+    frame: false,
+    backgroundColor: "#18191e",
     title: "Plane Desktop",
     show: false,
     alwaysOnTop: true,
@@ -598,6 +600,12 @@ async function boot() {
   tray.on("click", () => web.toggle());
   menu();
   bind(config);
+  if (migrate) {
+    config.keys.capture = "Alt+Space";
+    bind(config);
+    store.put("app","settings",config);
+  }
+  store.put("app","launcherV3",true);
   handlers();
   await local.loadFile(html);
   ready = true;
