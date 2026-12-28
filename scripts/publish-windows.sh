@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run only in the private release job, with the verified Windows files in cwd.
 set -euo pipefail
+trap 'echo "Release validation failed on line $LINENO" >&2' ERR
 [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
 [[ $SOURCE_SHA =~ ^[0-9a-f]{40}$ && $EXPECTED_SHA256 =~ ^[0-9a-f]{64}$ ]]
 tag="v$VERSION"
@@ -19,9 +20,9 @@ exe="Plane-Desktop-$VERSION-x64$suffix.exe"
 printf '%s  %s\n' "$EXPECTED_SHA256" "$exe" > SHA256SUMS.txt
 sha256sum --check --strict SHA256SUMS.txt
 repo="repos/$GITHUB_REPOSITORY"
-[[ $(gh api "$repo" --jq '.private') == true ]]
+gh api "$repo" | jq -e '.private == true' >/dev/null
 # An existing tag must never be repointed to different code.
-refs=$(gh api "$repo/git/matching-refs/tags/$tag" --jq '.[].ref')
+refs=$(gh api "$repo/git/matching-refs/tags/$tag" | jq -r '.[].ref')
 if grep -Fxq "refs/tags/$tag" <<< "$refs"; then
   [[ $(gh api "$repo/commits/refs/tags/$tag" --jq '.sha') == "$SOURCE_SHA" ]]
 elif [[ $GITHUB_REF != refs/heads/main ]]; then
