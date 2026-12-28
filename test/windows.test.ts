@@ -53,3 +53,17 @@ test('El editor PE de electron-builder incrusta los nueve tamaños del icono de 
   })
   assert.deepEqual(sizes, [16, 20, 24, 32, 40, 48, 64, 128, 256])
 })
+
+test('Antes de ejecutar o publicar, Windows debe comprobar el instalador y la aplicación con Defender', async () => {
+  const workflow = await readFile('.github/workflows/windows.yml', 'utf8')
+  const scan = workflow.indexOf('./scripts/defender.ps1 -Mode $mode')
+  assert.ok(scan > workflow.indexOf('npm run win:unsigned'))
+  for (const step of ['& $engine --help', 'Start-Process', 'actions/upload-artifact', 'gh release create']) {
+    assert.ok(workflow.indexOf(step) > scan)
+  }
+  const gate = await readFile('scripts/defender.ps1', 'utf8')
+  assert.match(gate, /foreach \(\$path in @\(\$installer, \$app\)\)/)
+  assert.match(gate, /Get-MpThreatDetection/)
+  assert.match(gate, /RealTimeProtectionEnabled/)
+  assert.doesNotMatch(gate, /(?:Set|Add|Remove)-MpPreference|DisableRemediation/i)
+})
