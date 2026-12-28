@@ -1,3 +1,4 @@
+import { browserLogin, browserLoginTarget, desktopOrigin } from './browser-login.ts'
 import { app, BrowserWindow, dialog, Menu, safeStorage, screen, shell, WebContentsView } from 'electron'
 import { createHash } from 'node:crypto'
 import { readFileSync, renameSync, writeFileSync } from 'node:fs'
@@ -47,6 +48,7 @@ export class Shell {
   private readonly access = new AccessNavigation()
   private timer?: ReturnType<typeof setTimeout>
   private crop?: AbortController
+  private signingIn?: AbortController
 
   constructor(private readonly settings: Settings, private readonly session: Electron.Session,
     private readonly local: BrowserWindow, private readonly onEvent: (event: EventData) => void,
@@ -81,6 +83,7 @@ export class Shell {
   destroy(): void {
     if (this.destroyed) return
     this.destroyed = true
+    this.signingIn?.abort()
     this.crop?.abort()
     this.save()
     this.main?.destroy()
@@ -92,6 +95,41 @@ export class Shell {
     try {
       return await selectRegion(this.resources, [this.local, ...(this.main ? [this.main] : [])], task.signal)
     } finally { this.crop = undefined }
+  }
+
+  async signIn(): Promise<void> {
+    if (this.destroyed || this.signingIn || this.origin !== desktopOrigin || this.crop) return
+    this.open()
+    const win = this.main!
+    const controller = this.signingIn = new AbortController()
+    const waiting = new AbortController()
+    try {
+      const cookie = await browserLogin(async url => {
+        if (this.destroyed || controller.signal.aborted) throw Error()
+        void dialog.showMessageBox(win, {
+          type: 'info', title: 'Plane Desktop', message: 'Continúa en tu navegador',
+          detail: 'Autoriza el acceso a Plane en Cloudflare. Esta ventana volverá a abrirse al terminar. Tienes cinco minutos.',
+          buttons: ['Cancelar'], cancelId: 0, signal: waiting.signal
+        }).then(() => { if (!waiting.signal.aborted) controller.abort() }, () => controller.abort())
+        await shell.openExternal(url)
+      }, controller.signal)
+      if (this.destroyed || controller.signal.aborted) return
+      waiting.abort()
+      await this.session.cookies.set(cookie)
+      if (this.destroyed || controller.signal.aborted) return
+      this.open(this.origin + this.path)
+    } catch {
+      waiting.abort()
+      if (!this.destroyed && !controller.signal.aborted && !win.isDestroyed()) {
+        win.show()
+        void dialog.showMessageBox(win, {type:'warning', message:'No se pudo completar el acceso con Cloudflare',
+          detail:'Vuelve a iniciar sesión desde Ajustes → Cuenta. Comprueba que has autorizado Plane en el navegador antes de que pasen cinco minutos.',
+          buttons:['Aceptar']}).catch(() => {})
+      }
+    } finally {
+      waiting.abort()
+      this.signingIn = undefined
+    }
   }
 
   private restore(): State {
@@ -165,6 +203,7 @@ export class Shell {
     win.on('close', e => {
       if (this.destroyed) return
       e.preventDefault()
+      this.signingIn?.abort()
       if (this.settings.tray) this.hide()
       else { this.destroy(); app.quit() }
     })
@@ -261,6 +300,11 @@ export class Shell {
     this.session.on('will-download', this.download)
     wc.on('will-attach-webview', event => event.preventDefault())
     wc.on('will-frame-navigate', e => {
+      if (e.isMainFrame && browserLoginTarget(this.origin, wc.getURL(), e.url)) {
+        e.preventDefault()
+        if (win.isFocused() && (!e.initiator || e.initiator === wc.mainFrame)) void this.signIn()
+        return
+      }
       if (this.access.allows(e.url, this.origin, e.isMainFrame, wc.getURL())) return
       e.preventDefault()
       if (e.isMainFrame && (!e.initiator || e.initiator === wc.mainFrame)) {
@@ -283,7 +327,8 @@ export class Shell {
     })
     wc.setWindowOpenHandler(({url, postBody}) => {
       if (!postBody && wc.isFocused()) {
-        if (this.access.allows(url, this.origin, true, wc.getURL())) setImmediate(() => this.load(url))
+        if (browserLoginTarget(this.origin, wc.getURL(), url)) void this.signIn()
+        else if (this.access.allows(url, this.origin, true, wc.getURL())) setImmediate(() => this.load(url))
         else void this.external(url)
       }
       return {action: 'deny'}

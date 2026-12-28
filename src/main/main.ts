@@ -451,6 +451,7 @@ function handlers() {
     if (link && new URL(link).origin !== config.origin) throw Error();
     web.open(link);
   });
+  handle("browserLogin", none, () => web.signIn());
   handle("external", none, () => external.openExternal(config.origin));
   handle("close", none, () => {
     voice.cancel();

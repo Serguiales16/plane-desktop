@@ -112,6 +112,7 @@ export interface Bridge {
   retry(id: string): Promise<void>;
   discard(id: string): Promise<void>;
   open(url?: string): Promise<void>;
+  browserLogin(): Promise<void>;
   external(): Promise<void>;
   compact(small: boolean): Promise<void>;
   close(): Promise<void>;

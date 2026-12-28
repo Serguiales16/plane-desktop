@@ -74,6 +74,7 @@ export function Preferences({
   const [tab, setTab] = useState(0);
   const [s, set] = useState(snapshot.settings);
   const [confirm, ask] = useState<"logout" | "delete">();
+  const [loginBusy, setLoginBusy] = useState(false);
   const [modelBusy, setModelBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
@@ -182,8 +183,7 @@ export function Preferences({
               : "Conecta tu espacio de Plane"}
           </h2>
           <p>
-            Primero inicia sesión en la ventana de Plane, incluido Access si se
-            solicita. Para capturar tareas, valida una clave personal de Plane.
+            Autoriza Cloudflare en tu navegador y vuelve a Plane Desktop. Si Plane te pide iniciar sesión, hazlo en la aplicación. Para capturar tareas, valida tu clave personal de Plane.
           </p>
           <div className="two">
             <label className="field wide">
@@ -226,15 +226,20 @@ export function Preferences({
             </label>
           </div>
           <div className="line wrap">
+            {snapshot.settings.origin === "https://plane.serguialescloud.dev" && s.origin === snapshot.settings.origin && (
+              <button className="primary" disabled={loginBusy} onClick={() => {
+                setLoginBusy(true);
+                void api.browserLogin().catch(report).finally(() => setLoginBusy(false));
+              }}><ExternalLink aria-hidden />{loginBusy ? "Esperando al navegador…" : "Iniciar sesión en el navegador"}</button>
+            )}
             <button className="outline" onClick={open}>
               Abrir Plane
             </button>
-            <button
-              className="link"
-              onClick={() => void api.external().catch(report)}
-            >
-              <ExternalLink /> Abrir en el navegador
-            </button>
+            {snapshot.settings.origin !== "https://plane.serguialescloud.dev" && (
+              <button className="link" onClick={() => void api.external().catch(report)}>
+                <ExternalLink /> Abrir en el navegador
+              </button>
+            )}
             <span className="grow" />
             <button onClick={() => ask("logout")}>Cerrar sesión</button>
           </div>

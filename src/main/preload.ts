@@ -10,6 +10,7 @@ const api: Bridge = {
   retry: (id) => ipcRenderer.invoke("retry", id),
   discard: (id) => ipcRenderer.invoke("discard", id),
   open: (url) => ipcRenderer.invoke("open", url),
+  browserLogin: () => ipcRenderer.invoke("browserLogin"),
   external: () => ipcRenderer.invoke("external"),
   compact: (small) => ipcRenderer.invoke("compact",small),
   close: () => ipcRenderer.invoke("close"),
