@@ -13,6 +13,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Require updated Microsoft Defender and real-time protection on the hosted VM
+        shell: pwsh
+        timeout-minutes: 5
+        run: ./scripts/ci-defender.ps1
       - uses: actions/setup-node@v4
         with:
           node-version: '24.22.3'
@@ -44,6 +48,23 @@ jobs:
           $p = Start-Process "$root\win-unpacked\Plane Desktop.exe" -ArgumentList '--smoke' -PassThru
           if (!$p.WaitForExit(45000)) { $p.Kill(); throw 'Desktop smoke timeout' }
           if ($p.ExitCode -ne 0) {throw "Desktop exit $($p.ExitCode)"}
+      - name: Install NSIS on the disposable Windows VM and recheck Defender
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          ./scripts/ci-defender.ps1 -VerifyOnly
+          $root = if ($env:GITHUB_REF -like 'refs/tags/v*') { '.\release' } else { '.\release\unsigned' }
+          $exe = @(Get-ChildItem "$root/Plane-Desktop-*-x64*.exe")
+          if ($exe.Count -ne 1) { throw 'Expected one installer' }
+          $target = Join-Path $env:RUNNER_TEMP "Plane-test-$([guid]::NewGuid())"
+          $p = Start-Process $exe[0].FullName -ArgumentList "/S /D=$target" -PassThru
+          if (!$p.WaitForExit(120000) -or $p.ExitCode -ne 0) { throw 'NSIS installation failed' }
+          foreach ($file in @('Plane Desktop.exe', 'resources/app.asar', 'resources/client/whisper/whisper-cli.exe')) {
+            if ((Get-FileHash "$target/$file").Hash -ne (Get-FileHash "$root/win-unpacked/$file").Hash) { throw "Installed file mismatch: $file" }
+          }
+          Start-MpScan -ScanType CustomScan -ScanPath $target
+          ./scripts/ci-defender.ps1 -VerifyOnly
+          Write-Host 'NSIS installed and scanned without detections'
       - name: Checksum for private manual test
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.event.repository.private
         shell: pwsh
