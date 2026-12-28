@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run only in the private release job, with the verified Windows files in cwd.
+# Run only in the release job, with the verified Windows files in cwd.
 set -euo pipefail
 trap 'echo "Release validation failed on line $LINENO" >&2' ERR
 [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
@@ -20,7 +20,7 @@ exe="Plane-Desktop-$VERSION-x64$suffix.exe"
 printf '%s  %s\n' "$EXPECTED_SHA256" "$exe" > SHA256SUMS.txt
 sha256sum --check --strict SHA256SUMS.txt
 repo="repos/$GITHUB_REPOSITORY"
-gh api "$repo" | jq -e '.private == true' >/dev/null
+[[ $GITHUB_REPOSITORY == Serguiales16/plane-desktop ]]
 # An existing tag must never be repointed to different code.
 refs=$(gh api "$repo/git/matching-refs/tags/$tag" | jq -r '.[].ref')
 if grep -Fxq "refs/tags/$tag" <<< "$refs"; then

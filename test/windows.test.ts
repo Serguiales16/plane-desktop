@@ -84,14 +84,14 @@ test('La VM exige protección antes de compilar y revisa la instalación antes d
   assert.doesNotMatch(ci + workflow, /ExclusionPath|DisableRemediation|DisableRealtimeMonitoring\s+\$true/i)
 })
 
-test('Las nuevas versiones privadas se publican tras Windows con o sin certificado', async () => {
+test('Las nuevas versiones se publican tras Windows con o sin certificado', async () => {
   const workflow = await readFile('.github/workflows/windows.yml', 'utf8')
   const release = workflow.slice(workflow.indexOf('\n  release:'))
   assert.match(workflow, /refs\/heads\/main/)
   assert.match(workflow, /refs\/tags\/v/)
   assert.match(workflow, /PLANE_SIGNING_THUMBPRINT != '' && 'signed' \|\| 'unsigned'/)
   assert.match(release, /needs: windows/)
-  assert.match(release, /github.event.repository.private && needs.windows.result == 'success'/)
+  assert.match(release, /github.repository == 'Serguiales16\/plane-desktop' && needs.windows.result == 'success'/)
   assert.match(release, /needs.windows.outputs.sha256/)
   const script = await readFile('scripts/publish-windows.sh', 'utf8')
   assert.ok(script.indexOf('gh release create') > script.indexOf('sha256sum --check --strict'))

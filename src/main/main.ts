@@ -1,3 +1,4 @@
+import { updateController } from "./update-controller";
 import {
   safeStorage,
   app,
@@ -365,6 +366,7 @@ function handlers() {
   const none = z.tuple([]),
     one = z.tuple([z.uuid()]);
   handle("snapshot", none, snapshot);
+  handle("update", z.tuple([z.enum(["status","check","download","cancel","install","releases"])]), updateController(local, () => !!active || configuring || quitting));
   handle("compact",z.tuple([z.boolean()]), (small)=>position(small));
   handle(
     "configure",

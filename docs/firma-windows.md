@@ -39,7 +39,7 @@ Si falta el sello, no aparece `Valid` y `Authenticode`, falla el hash o no se pu
 
 `npm run win:unsigned` genera `release/unsigned/Plane-Desktop-<versión>-x64-unsigned.exe`. Conserva los iconos y metadatos, sin solicitar firma. Comprobar el icono de Plane en el Explorador, la ventana principal, la captura, la bandeja a varias escalas, NSIS y el desinstalador. La [atribución](../resources/Plane-NOTICE.txt), el original y la licencia viajan en `resources/client/`.
 
-En el repositorio privado, actualizar la versión en `package.json` y `package-lock.json`. Ejecutar Windows x64 sobre `main` o subir la etiqueta coincidente `v<versión>`. Se publica el instalador y `SHA256SUMS.txt` en Releases tras superar todos los controles. No reutilizar versiones publicadas. Sin `PLANE_SIGNING_THUMBPRINT` se publica con sufijo `-unsigned.exe` y aviso explícito. Configurar la variable solo en un entorno con certificado autorizado: en ese caso se exige firma válida y no se cambia a modo sin firma ante errores. No añadir material privado al repositorio.
+En el repositorio oficial del cliente, actualizar la versión en `package.json` y `package-lock.json`. Ejecutar Windows x64 sobre `main` o subir la etiqueta coincidente `v<versión>`. Se publica el instalador y `SHA256SUMS.txt` en Releases tras superar todos los controles. No reutilizar versiones publicadas. Sin `PLANE_SIGNING_THUMBPRINT` se publica con sufijo `-unsigned.exe` y aviso explícito. Configurar la variable solo en un entorno con certificado autorizado: en ese caso se exige firma válida y no se cambia a modo sin firma ante errores. No añadir material privado al repositorio.
 
 ## Comprobación antes de cualquier prueba en Windows
 

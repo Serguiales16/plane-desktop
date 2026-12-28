@@ -1,6 +1,6 @@
 {
   "name": "plane-desktop",
-  "version": "0.1.0-alpha.3",
+  "version": "0.1.0-alpha.4",
   "private": true,
   "main": "out/main.cjs",
   "type": "module",
@@ -87,6 +87,7 @@
     "prettier": "3.10.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "semver": "7.8.6",
     "typescript": "7.1.2",
     "unzipper": "0.12.5",
     "vite": "8.4.6",

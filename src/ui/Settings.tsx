@@ -1,3 +1,4 @@
+import { Updates } from "./Updates";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   Check,
@@ -6,6 +7,7 @@ import {
   Keyboard,
   Mic,
   RotateCcw,
+  RefreshCw,
   SlidersHorizontal,
   Trash2,
   Upload,
@@ -45,6 +47,7 @@ const tabs = [
   ["General", SlidersHorizontal],
   ["Atajos", Keyboard],
   ["Voz", Mic],
+  ["Actualizaciones", RefreshCw],
 ] as const;
 
 export function Preferences({
@@ -432,8 +435,9 @@ export function Preferences({
             </label>
           </fieldset>
         )}
+        {tab === 4 && <Updates blocked={busy || modelBusy || voice.busy} />}
       </main>
-      <footer className="line">
+      {tab !== 4 && <footer className="line">
         <span className="grow subtle" role="status">
           {saved
             ? "Ajustes guardados"
@@ -452,7 +456,7 @@ export function Preferences({
               ? "Validar y guardar"
               : "Guardar ajustes"}
         </button>
-      </footer>
+      </footer>}
       {confirm && (
         <Confirm
           close={() => ask(undefined)}

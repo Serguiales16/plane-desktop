@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { Bridge, EventData } from "../shared/types";
 const api: Bridge = {
+  update: (action) => ipcRenderer.invoke("update",action),
   snapshot: () => ipcRenderer.invoke("snapshot"),
   configure: (s, k, deviceKey) => ipcRenderer.invoke("configure", s, k, deviceKey),
   save: (d) => ipcRenderer.invoke("save", d),

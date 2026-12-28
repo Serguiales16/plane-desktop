@@ -99,8 +99,13 @@ export type EventData = {
   progress?: number;
 };
 export interface Bridge {
+  update(action: UpdateAction): Promise<UpdateStatus>;
   snapshot(): Promise<Snapshot>;
-  configure(settings: Settings, token?: string, deviceKey?: string): Promise<void>;
+  configure(
+    settings: Settings,
+    token?: string,
+    deviceKey?: string,
+  ): Promise<void>;
   save(draft: Draft | null): Promise<void>;
   submit(draft: Draft, id: string): Promise<string>;
   search(text: string, today: boolean): Promise<Hit[]>;
@@ -108,7 +113,7 @@ export interface Bridge {
   discard(id: string): Promise<void>;
   open(url?: string): Promise<void>;
   external(): Promise<void>;
-  compact(small:boolean): Promise<void>;
+  compact(small: boolean): Promise<void>;
   close(): Promise<void>;
   pick(): Promise<FileData[]>;
   clip(): Promise<EventData>;
@@ -127,3 +132,26 @@ declare global {
     plane: Bridge;
   }
 }
+export type UpdateAction =
+  | "status"
+  | "check"
+  | "download"
+  | "cancel"
+  | "install"
+  | "releases";
+export type UpdateStatus = {
+  current: string;
+  phase:
+    | "idle"
+    | "checking"
+    | "current"
+    | "available"
+    | "downloading"
+    | "ready"
+    | "installing";
+  version?: string;
+  size?: number;
+  unsigned?: boolean;
+  progress?: number;
+  error?: string;
+};
