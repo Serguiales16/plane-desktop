@@ -351,7 +351,7 @@ export function Capture({
         {chosen && !project && (
           <Notice alert>
             {snapshot.linked === false
-              ? "Para crear tareas, valida tu clave personal de Plane. El acceso de Cloudflare no sustituye la clave."
+              ? "Inicia sesión con Cloudflare para cargar tus proyectos. Tu borrador permanece en este equipo."
               : snapshot.connected
                 ? `No se encontró ${draft.project}. Revisa el espacio y tus permisos.`
                 : `Sin conexión y sin datos de ${draft.project}. Tu borrador sigue en este equipo.`}{" "}

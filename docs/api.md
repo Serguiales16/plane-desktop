@@ -4,13 +4,13 @@
 
 ## Identidad y red
 
-`src/main/plane.ts` se instancia en el proceso principal con los ajustes validados, una clave personal **de Plane** y `session.fetch` ligado a la partición del perfil. Cloudflare Access y la autenticación API de Plane son independientes: la sesión aporta las cookies de acceso y `X-Api-Key` identifica al usuario API. Es responsabilidad del proceso principal validar ese usuario antes de entregar su cola, aislar perfiles y proteger la clave en reposo.
+El proceso principal usa `session.fetch` de la misma partición que el tablero. Requiere la extensión de sesión de REMI, no incluida en Plane CE estándar. `POST session/` comprueba la identidad de Access y la cuenta permitida; `GET users/me/` debe coincidir con ella y con el perfil local. No se crea una cuenta nueva. El envío se bloquea si las identidades no coinciden. El borrador inicial se vincula en una transacción local.
 
-El adaptador fija el origen HTTPS al construirse, valida el slug, usa UUID en las rutas y no sigue redirecciones. No pasa URL de página siguiente proporcionadas por el servidor: reconstruye la consulta con el cursor. Solo añade la clave en `/api/v1/` del origen configurado. No registra peticiones, errores de transporte ni cuerpos de respuesta. El almacenamiento utiliza una petición independiente sin cabecera de clave.
+Cada escritura obtiene CSRF de `/auth/get-csrf-token/`. No se envían claves personales, no se siguen redirecciones ni se registra el contenido de las respuestas. Los formularios firmados de adjuntos no reciben cabeceras de la API.
 
 ## Contrato contrastado
 
-Prefijo `/api/v1/`. `P` = `workspaces/{slug}/projects/{projectId}/`, `T` = `P` + `work-items/{issueId}/`. Se conservan las barras finales.
+Prefijo `/api/desktop/v1/`. `P` = `workspaces/{slug}/projects/{projectId}/`, `T` = `P` + `work-items/{issueId}/`. Se conservan las barras finales.
 
 | Operación | Petición y respuesta esperada |
 | --- | --- |

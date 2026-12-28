@@ -7,7 +7,7 @@ import {
 } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Settings, Row, Draft } from "../shared/types.ts";
+import type { Settings, Row, Draft, User } from "../shared/types.ts";
 export function profileId(s: Settings) {
   return createHash("sha256")
     .update(JSON.stringify([s.origin, s.workspace, s.profile]))
@@ -90,6 +90,27 @@ export class Vault {
       .all(scope)
       .map((r) => this.get<Row>(scope, String(r.slot))!)
       .sort((a, b) => a.created - b.created);
+  }
+  linkAccount(profile: string, who: User) {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const previous = this.get<User>(profile, "user");
+      if (previous && previous.id !== who.id) throw Error("Perfil de otra cuenta");
+      if (!previous) {
+        const source = profile + ":unlinked", target = profile + ":" + who.id;
+        const draft = this.get<Draft>(source, "draft");
+        if (draft) {
+          if (this.get(target, "draft")) throw Error("Conflicto de borradores");
+          this.put(target, "draft", draft);
+          this.remove(source, "draft");
+        }
+      }
+      this.put(profile, "user", who);
+      this.db.exec("COMMIT");
+    } catch (e) {
+      this.db.exec("ROLLBACK");
+      throw e;
+    }
   }
   enqueue(scope: string, id: string, draft: Draft, projectId: string) {
     this.db.exec("BEGIN IMMEDIATE");

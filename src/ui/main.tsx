@@ -158,14 +158,14 @@ function App({ snapshot, refresh }: { snapshot: Snapshot; refresh: Refresh }) {
     }
   }
   const open = (url?: string) => void close(url, true);
-  async function save(s: Settings, token?: string, deviceKey?: string) {
+  async function save(s: Settings, deviceKey?: string) {
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
     setError("");
     try {
       await editor.flush();
-      await api.configure(s, token, deviceKey);
+      await api.configure(s, deviceKey);
     } finally {
       lock.current = false;
       setBusy(false);

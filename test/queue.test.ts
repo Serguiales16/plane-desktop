@@ -146,3 +146,15 @@ test("IPC rechaza campos ajenos, fechas inválidas y atajos de escritura simple"
   assert(!shortcut("V"));
   assert(shortcut("Ctrl+Alt+V"));
 });
+
+test('Vincular conserva el borrador y no permite reutilizar la cola con otra identidad',()=>{
+ const vault=new Vault(':memory:',randomBytes(32));try{
+ vault.put('local:unlinked','draft',d)
+ vault.linkAccount('local',{id:'uno',name:'Prueba'})
+ assert.deepEqual(vault.get('local:uno','draft'),d)
+ assert.equal(vault.get('local:unlinked','draft'),undefined)
+ assert.throws(()=>vault.linkAccount('local',{id:'dos',name:'Otra'}))
+ assert.deepEqual(vault.get('local:uno','draft'),d)
+ assert.equal(vault.get('local:dos','draft'),undefined)
+ }finally{vault.close()}
+})

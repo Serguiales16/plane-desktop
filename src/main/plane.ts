@@ -12,7 +12,7 @@ const source = 'plane-desktop'
 const destinations: Destination[] = ['Personal', 'UPANGO']
 const invalid = () => new ApiError('error', 'Respuesta de Plane no válida. Revisa la versión y los permisos.')
 const uncertain = () => new ApiError('uncertain', 'Resultado incierto. Verifica la operación en Plane antes de repetirla.')
-const login = () => new ApiError('login', 'Inicia sesión en la instancia y comprueba la clave de Plane.')
+const login = () => new ApiError('login', 'Vuelve a iniciar sesión con Cloudflare.')
 const incompatible = () => new ApiError('error', 'Revisa el proyecto y sus propiedades. Actualiza el catálogo.')
 
 function object(value: unknown): Obj {
@@ -59,12 +59,11 @@ export class Plane {
   readonly #origin: string
   readonly #workspace: string
   readonly #projects: string
-  readonly #token: string
   readonly #fetcher: typeof fetch
   // Reuse a reservation after a failed transfer. Signed forms stay in memory, never in the queue.
   readonly #reservations = new Map<string, Obj>()
 
-  constructor(settings: Settings, token: string, fetcher: typeof fetch) {
+  constructor(settings: Settings, fetcher: typeof fetch) {
     const { origin, workspace } = settings
     const parsed = URL.parse(origin)
     if (!parsed || parsed.protocol !== 'https:' || !/^https:\/\/[^/\\?#@\s]+\/?$/i.test(origin) ||
@@ -74,7 +73,6 @@ export class Plane {
     this.#origin = parsed.origin
     this.#workspace = workspace
     this.#projects = `workspaces/${workspace}/projects/`
-    this.#token = token
     this.#fetcher = fetcher
   }
 
@@ -101,7 +99,7 @@ export class Plane {
       if (writing && !storage && status !== 429) throw uncertain()
       throw new ApiError('retry', `Plane no disponible (${status}).`, waitTime(res.headers.get('retry-after')))
     }
-    if (status === 401 || (status === 403 && (isHtml || url.pathname === '/api/v1/users/me/'))) throw login()
+    if (status === 401 || (status === 403 && (isHtml || url.pathname === '/api/desktop/v1/users/me/'))) throw login()
     if (status === 403) throw new ApiError('error', 'Sin permisos para esta operación en Plane.')
     if (status === 409 && writing) throw uncertain()
     if (isHtml) {
@@ -113,12 +111,22 @@ export class Plane {
   }
 
   async #api(path: string, body?: Obj, expected = 200, allowMissing = false): Promise<unknown> {
-    if (!/^[\x21-\x7e]+$/.test(this.#token)) throw login()
-    const url = new URL(`/api/v1/${path}`, this.#origin)
-    if (url.origin !== this.#origin || !url.pathname.startsWith('/api/v1/')) throw invalid()
+    const url = new URL(`/api/desktop/v1/${path}`, this.#origin)
+    if (url.origin !== this.#origin || !url.pathname.startsWith('/api/desktop/v1/')) throw invalid()
+    const writeHeaders: Record<string, string> = {}
+    if (body) {
+      const csrf = await this.#send(new URL('/auth/get-csrf-token/', this.#origin), {method:'GET', headers:{Accept:'application/json'}})
+      if (!csrf.ok) throw login()
+      const token = object(await csrf.json()).csrf_token
+      if (typeof token !== 'string' || !/^[a-zA-Z0-9]{64}$/.test(token)) throw login()
+      writeHeaders['X-CSRFToken'] = token
+      writeHeaders['Content-Type'] = 'application/json'
+      writeHeaders.Origin = this.#origin
+      writeHeaders.Referer = this.#origin + '/'
+    }
     const res = await this.#send(url, {
       method: !body ? 'GET' : expected === 204 ? 'PATCH' : 'POST',
-      headers: { 'X-Api-Key': this.#token, Accept: 'application/json', ...(body && { 'Content-Type': 'application/json' }) },
+      headers: { 'X-Plane-Desktop':'1', Accept:'application/json', ...writeHeaders },
       body: body && JSON.stringify(body)
     })
     if (res.status === 404) {
@@ -145,6 +153,14 @@ export class Plane {
       query.set('cursor', cursor)
     }
     throw new ApiError('error', 'Demasiadas páginas de resultados. No se pudo completar la consulta.')
+  }
+
+  async connect(expected?: string): Promise<User> {
+    const id = uuid(object(await this.#api('session/', {})).id)
+    if (expected && id !== expected) throw new ApiError('login', 'La sesión pertenece a otra cuenta. Usa un perfil distinto.')
+    const who = await this.me()
+    if (who.id !== id) throw login()
+    return who
   }
 
   async me(): Promise<User> { return user(object(await this.#api('users/me/'))) }
@@ -300,11 +316,11 @@ export class Plane {
     if (fields['Content-Type'] !== file.mime || !fields.key || !fields.policy) throw invalid()
     const form = new FormData()
     for (const [key, value] of Object.entries(fields)) {
-      if (/^(x-api-key|file)$/i.test(key) || string(value).includes(this.#token)) throw invalid()
+      if (/^(x-api-key|file)$/i.test(key)) throw invalid()
       form.append(key, string(value))
     }
     form.append('file', new Blob([bytes], { type: file.mime }), file.name)
-    // Never use #api here. The signed form is the storage credential, not the Plane key.
+    // Never use #api here. The signed form is the storage credential, never attach desktop headers.
     const uploaded = await this.#send(url, { method: 'POST', body: form }, true)
     if (uploaded.status !== 204) throw new ApiError('error', 'El almacenamiento no confirmó el adjunto.')
     await this.#api(`${path}${uuid(reservation.asset_id)}/`, { is_uploaded: true }, 204)

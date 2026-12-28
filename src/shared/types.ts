@@ -105,7 +105,6 @@ export interface Bridge {
   snapshot(): Promise<Snapshot>;
   configure(
     settings: Settings,
-    token?: string,
     deviceKey?: string,
   ): Promise<void>;
   save(draft: Draft | null): Promise<void>;

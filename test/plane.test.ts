@@ -27,7 +27,7 @@ const item = {
   external_source: 'plane-desktop', labels: [id(3)], state: id(2), target_date: row.draft.date
 }
 const sent: Row = { ...row, remote: { id: item.id, title: item.name, key: 'DEMO-7', project: 'Personal', url: `${origin}/sandbox/browse/DEMO-7` } }
-const projects = '/api/v1/workspaces/sandbox/projects/'
+const projects = '/api/desktop/v1/workspaces/sandbox/projects/'
 const base = `${projects}${project.id}/`
 const items = `${base}work-items/`
 const attachments = `${items}${item.id}/attachments/`
@@ -49,10 +49,11 @@ function simulate(handle: (u: URL, init: RequestInit) => Response) {
   const calls: { url: URL; init: RequestInit }[] = []
   const fetcher: typeof fetch = async (input, init = {}) => {
     const url = new URL(String(input))
+    if (url.pathname === '/auth/get-csrf-token/') return json({ csrf_token: 'a'.repeat(64) })
     calls.push({ url, init })
     return handle(url, init)
   }
-  const api = new Plane(settings, key, fetcher)
+  const api = new Plane(settings, fetcher)
   function verify() {
     for (const { url, init } of calls) {
       assert.equal(url.origin, origin)
@@ -60,7 +61,11 @@ function simulate(handle: (u: URL, init: RequestInit) => Response) {
       assert.equal(init.redirect, 'manual')
       assert.equal(init.cache, 'no-store')
       const headers = new Headers(init.headers)
-      assert.equal(headers.get('X-Api-Key'), url.pathname.startsWith('/api/v1/') ? key : null)
+      assert.equal(headers.get('X-Api-Key'), null)
+      assert.equal(init.credentials, 'include')
+      const desktop = url.pathname.startsWith('/api/desktop/v1/')
+      assert.equal(headers.get('X-Plane-Desktop'), desktop ? '1' : null)
+      assert.equal(headers.get('X-CSRFToken'), desktop && init.method !== 'GET' ? 'a'.repeat(64) : null)
     }
   }
   return { api, calls, verify }
@@ -70,7 +75,7 @@ test('me y catálogo paginado con miembros no paginados; nunca sustituye un dest
   const { api, calls, verify } = simulate(url => {
     const person = { id: id(4), display_name: 'Ada' }
     switch (url.pathname) {
-      case '/api/v1/users/me/': return json(person)
+      case '/api/desktop/v1/users/me/': return json(person)
       case projects: return url.searchParams.get('cursor') === '100:1:0' ? page([project]) :
         page([{ name: 'UPANGO', archived_at: '2025-01-01' }, { name: 'Personal 2' }], '100:1:0')
       case `${base}states/`: return page([{ ...project.states[0], default: true }])
@@ -156,9 +161,9 @@ test('fallos HTTP: login, permisos, cuota, red y respuesta ambigua de creación'
 
 test('rechaza origen, proyecto, cursores y opciones manipulados antes de enviar secretos', async () => {
   for (const value of ['http://example.test', 'https://a.example.test@b.example.test', `${origin}/a`, `${origin}?b`, `${origin}#x`]) {
-    assert.throws(() => new Plane({ ...settings, origin: value }, key, fetch), deny('error'))
+    assert.throws(() => new Plane({ ...settings, origin: value }, fetch), deny('error'))
   }
-  assert.throws(() => new Plane({ ...settings, workspace: '../test' }, key, fetch), deny('error'))
+  assert.throws(() => new Plane({ ...settings, workspace: '../test' }, fetch), deny('error'))
   const { api, calls } = simulate(() => page([], 'https://example.test'))
   await assert.rejects(api.create(row, { ...project, id: id(123) }), deny('error'))
   await assert.rejects(api.create(row, { ...project, labels: [] }), deny('error'))
@@ -170,7 +175,7 @@ test('rechaza origen, proyecto, cursores y opciones manipulados antes de enviar 
 
 test('búsqueda por propiedades, identificador externo y mis tareas con vencimiento hoy en Madrid', async () => {
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' }).format(new Date())
-  const { api, calls, verify } = simulate(u => u.pathname === '/api/v1/users/me/' ? json({ id: id(4) }) : page([
+  const { api, calls, verify } = simulate(u => u.pathname === '/api/desktop/v1/users/me/' ? json({ id: id(4) }) : page([
     { ...item, target_date: today, assignees: [id(4)] },
     { ...item, id: id(9), name: 'Texto', target_date: today, external_id: 'externo-123', assignees: [] },
     { ...item, id: id(10), name: 'Otra', target_date: '2000-01-01', assignees: [id(4)] }
@@ -226,7 +231,7 @@ test('adjunto: reserva, fallo transitorio, reuso de formulario sin API key, conf
 })
 
 test('no entrega adjuntos a terceros, redirecciones ni endpoints de autenticación', async () => {
-  for (const url of ['https://storage.example.test/bucket', 'http://plane.example.test/files', `${origin}/api/v1/`, `${origin}/auth`]) {
+  for (const url of ['https://storage.example.test/bucket', 'http://plane.example.test/files', `${origin}/api/desktop/v1/`, `${origin}/auth`]) {
     const { api, calls, verify } = simulate((_, init) => init.method === 'GET' ? json([]) : json({ ...reserved, upload_data: { ...upload, url } }))
     await assert.rejects(api.attach(sent, project, 0), deny('error'))
     assert.equal(calls.length, 2)
@@ -236,4 +241,16 @@ test('no entrega adjuntos a terceros, redirecciones ni endpoints de autenticaci�
   await assert.rejects(api.attach(sent, project, 0), deny('login'))
   assert.equal(calls.length, 3)
   verify()
+})
+
+test('Access: la cuenta del tablero debe coincidir con la sesión y el perfil, sin claves', async () => {
+  const who = { id: id(4), display_name: 'Ada' }
+  const { api, calls, verify } = simulate(u => u.pathname.endsWith('/session/') ? json({id:who.id}) : json(who))
+  assert.equal((await api.connect()).id, who.id)
+  assert.equal(calls[0].init.method, 'POST')
+  assert.equal(calls[1].url.pathname, '/api/desktop/v1/users/me/')
+  await assert.rejects(api.connect(id(2)), deny('login'))
+  verify()
+  const other = simulate(u => u.pathname.endsWith('/session/') ? json({id:id(2)}) : json(who))
+  await assert.rejects(other.api.connect(), deny('login'))
 })

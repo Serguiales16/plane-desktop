@@ -3,7 +3,7 @@ import type { Bridge, EventData } from "../shared/types";
 const api: Bridge = {
   update: (action) => ipcRenderer.invoke("update",action),
   snapshot: () => ipcRenderer.invoke("snapshot"),
-  configure: (s, k, deviceKey) => ipcRenderer.invoke("configure", s, k, deviceKey),
+  configure: (s, deviceKey) => ipcRenderer.invoke("configure", s, deviceKey),
   save: (d) => ipcRenderer.invoke("save", d),
   submit: (d, id) => ipcRenderer.invoke("submit", d, id),
   search: (q, t) => ipcRenderer.invoke("search", q, t),

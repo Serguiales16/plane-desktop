@@ -95,17 +95,30 @@ const catalog = () => store.get<Catalog>(scope(), "catalog") ?? {};
 const remote = (s: Settings) =>
   session.fromPartition("persist:plane-" + profileId(s));
 let current: Plane | undefined;
-function client(s = config, token?: string) {
-  if (!token && s === config && current) return current;
-  const secret = token || store.get<string>(profileId(s), "key");
-  if (!secret) return;
-  const adapter = new Plane(
-    s,
-    secret,
-    remote(s).fetch.bind(remote(s)) as typeof fetch,
-  );
-  if (!token && s === config) current = adapter;
-  return adapter;
+function client() {
+  const ses = remote(config);
+  return current ??= new Plane(config, ses.fetch.bind(ses) as typeof fetch);
+}
+async function linkSession() {
+  const p = profile(), api = client();
+  const who = await api.connect(user()?.id);
+  const cat = await api.catalog();
+  if (p !== profile() || current !== api || quitting) throw Error();
+  const area = `${p}:${who.id}`;
+  store.linkAccount(p, who);
+  store.put(area, "catalog", cat);
+  store.put(area, "updated", Date.now());
+  connected = true;
+  lastCheck = Date.now();
+  hold = 0;
+  errors = errors.filter(x=>!x.startsWith("Inicia sesión"));
+  emit({action:"refresh"});
+}
+async function afterAccess(){
+  if (configuring || working || quitting) throw Error();
+  configuring = true;
+  try { await linkSession() }
+  finally { configuring = false }
 }
 const emit = (event: EventData) => {
   if (ready && !local.isDestroyed()) local.webContents.send("action", event);
@@ -129,7 +142,7 @@ function snapshot(): Snapshot {
   return {
     settings: config,
     captureKey: bindings.get("capture") ?? "",
-    linked: !!user() && !!client(),
+    linked: !!user(),
     user: user(),
     catalog: catalog(),
     rows: store.rows(scope()),
@@ -218,9 +231,14 @@ async function pump() {
   const api = client(),
     owner = user(),
     area = scope();
-  if (!api || !owner) return;
   working = true;
   try {
+    if (!connected || !owner) {
+      const grant = await remote(config).cookies.get({url:config.origin, name:"CF_Authorization"});
+      if (!grant.length) { hold = Date.now()+15000; return; }
+      await linkSession();
+      return;
+    }
     const now = Date.now(),
       rows = store.rows(area) as Job[];
     for (const row of rows)
@@ -267,52 +285,32 @@ async function pump() {
     working = false;
   }
 }
-async function configure(s: Settings, k?: string, deviceKey?:string) {
+async function configure(s: Settings, deviceKey?:string) {
   if (working || configuring)
     throw Error("Sincronización en curso. Vuelve a intentarlo.");
   configuring = true;
   try {
-    const p = profileId(s),
-      old = profile(),
-      before = scope(),
-      api = client(s, k || undefined);
+    const p = profileId(s), old = profile();
     if(s.engine==='openai'){
       const credential=deviceKey||store.get<string>(p,'stt');if(!credential)throw Error('Emparejamiento de voz necesario');await remi(credential)
     }
-    if (k && api) {
-      const who = await api.me(),
-        prev = store.get<User>(p, "user");
-      if (!who.id || (prev && prev.id !== who.id))
-        throw Error("Usa un perfil nuevo para otra identidad");
-      const cat = await api.catalog();
-      store.put(p, "key", k);
-      store.put(p, "user", who);
-      store.put(p + ":" + who.id, "catalog", cat);
-      store.put(p + ":" + who.id, "updated", Date.now());
-      connected = true;
-    } else if (p !== old) connected = false;
+    if (p !== old) connected = false;
     if(s.engine==='openai'&&deviceKey)store.put(p,'stt',deviceKey)
     if(s.engine!=='openai')store.remove(p,'stt')
     bind(s);
     config = s;
-    current = api;
+    current = undefined;
     store.put("app", "settings", s);
-    if (old === p && before.endsWith(":unlinked") && scope() !== before) {
-      const d = store.get<Draft>(before, "draft");
-      if (d) {
-        store.put(scope(), "draft", d);
-        store.remove(before, "draft");
-      }
-    }
     {
       web.destroy();
-      web = new Shell(config, remote(config), local, show, base);
+      web = new Shell(config, remote(config), local, show, base, afterAccess);
     }
     if (process.platform === "win32" && app.isPackaged)
       app.setLoginItemSettings({ openAtLogin: s.startup, args: ["--hidden"] });
     hold = 0;
     lastCheck = 0;
     emit({ action: "refresh" });
+    setImmediate(() => void pump());
   } finally {
     configuring = false;
   }
@@ -338,7 +336,7 @@ function handlers() {
       } catch {
         throw Error(
           key === "configure"
-            ? "Comprueba Access, la clave de Plane y, si usas OpenAI, el enlace de voz con REMI."
+            ? "Comprueba los ajustes y, si usas OpenAI, el enlace de voz con REMI."
             : "Operación no completada. Revisa la configuración y vuelve a intentarlo.",
         );
       }
@@ -351,7 +349,7 @@ function handlers() {
   handle("compact",z.tuple([z.boolean()]), (small)=>position(small));
   handle(
     "configure",
-    z.tuple([settings, z.string().trim().max(512).optional(),z.string().regex(/^pd_[A-Za-z0-9_-]{43}$/).optional()]),
+    z.tuple([settings,z.string().regex(/^pd_[A-Za-z0-9_-]{43}$/).optional()]),
     configure,
   );
   handle("save", z.tuple([draft.nullable()]), (d) =>
@@ -506,7 +504,7 @@ function handlers() {
       connected = false;
       await ses.clearStorageData();
       await ses.clearCache();
-      web = new Shell(config, ses, local, show, base);
+      web = new Shell(config, ses, local, show, base, afterAccess);
       emit({ action: "refresh" });
     } finally {
       configuring = false;
@@ -578,7 +576,7 @@ async function boot() {
   voice = new Voice(dir, base, (progress: number) =>
     emit({ action: "progress", progress }),
   );
-  web = new Shell(config, remote(config), local, show, base);
+  web = new Shell(config, remote(config), local, show, base, afterAccess);
   tray = new Tray(icon);
   tray.setToolTip("Plane Desktop · Cliente independiente");
   tray.on("click", () => web.toggle());

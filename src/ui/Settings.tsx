@@ -64,7 +64,7 @@ export function Preferences({
   snapshot: Snapshot;
   report: Report;
   refresh: Refresh;
-  save: (s: Settings, token?: string, deviceKey?:string) => Promise<void>;
+  save: (s: Settings, deviceKey?:string) => Promise<void>;
   open: () => void;
   voice: Voice;
   progress: number;
@@ -79,7 +79,6 @@ export function Preferences({
   const [saved, setSaved] = useState(false);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const deviceKey=useRef<HTMLInputElement>(null);
-  const token = useRef<HTMLInputElement>(null);
   const ready = snapshot.readyModels.includes(s.model);
   function patch(values: Partial<Settings>) {
     set({ ...s, ...values });
@@ -117,10 +116,8 @@ export function Preferences({
     );
   }
   async function submit() {
-    const value = token.current?.value.trim();
-    if (token.current) token.current.value = "";
     try {
-      const dk=deviceKey.current?.value.trim();if(deviceKey.current)deviceKey.current.value='';await save(s, value || undefined, dk || undefined);
+      const dk=deviceKey.current?.value.trim();if(deviceKey.current)deviceKey.current.value='';await save(s, dk || undefined);
       const result = await refresh();
       set(result.settings);
       setSaved(!result.errors.length);
@@ -183,7 +180,7 @@ export function Preferences({
               : "Conecta tu espacio de Plane"}
           </h2>
           <p>
-            Autoriza Cloudflare en tu navegador y vuelve a Plane Desktop. Si Plane te pide iniciar sesión, hazlo en la aplicación. Para capturar tareas, valida tu clave personal de Plane.
+            Inicia sesión con Cloudflare. La captura rápida usa la misma cuenta que el tablero.
           </p>
           <div className="two">
             <label className="field wide">
@@ -213,17 +210,7 @@ export function Preferences({
                 onChange={(e) => patch({ profile: e.target.value })}
               />
             </label>
-            <label className="field wide">
-              Clave personal de Plane
-              <input
-                ref={token}
-                type="password"
-                maxLength={512}
-                autoComplete="off"
-                placeholder="Dejar en blanco para no cambiarla"
-                onChange={() => setSaved(false)}
-              />
-            </label>
+            <p className="wide" role="status">{snapshot.connected && snapshot.user ? `Sesión activa: ${snapshot.user.name}` : "Sin sesión verificada. Tus borradores permanecen en este equipo."}</p>
           </div>
           <div className="line wrap">
             {snapshot.settings.origin === "https://plane.serguialescloud.dev" && s.origin === snapshot.settings.origin && (
@@ -458,7 +445,7 @@ export function Preferences({
           {busy
             ? "Guardando…"
             : tab === 0
-              ? "Validar y guardar"
+              ? "Guardar ajustes"
               : "Guardar ajustes"}
         </button>
       </footer>}
@@ -473,13 +460,12 @@ export function Preferences({
             if (confirm === "delete") void model("delete");
             else {
               ask(undefined);
-              if (token.current) token.current.value = "";
               void api.logout().then(refresh).catch(report);
             }
           }}
         >
           {confirm === "logout"
-            ? "Se quitará la clave y se cerrará la sesión web. Los pendientes y borradores locales no se borrarán."
+            ? "Se cerrará la sesión en esta aplicación. Los pendientes y borradores locales no se borrarán."
             : "Tendrás que volver a instalarlo para dictar con este modelo."}
         </Confirm>
       )}

@@ -52,7 +52,7 @@ export class Shell {
 
   constructor(private readonly settings: Settings, private readonly session: Electron.Session,
     private readonly local: BrowserWindow, private readonly onEvent: (event: EventData) => void,
-    private readonly resources: string) {
+    private readonly resources: string, private readonly afterAccess: () => Promise<void>) {
     this.origin = httpsUrl(settings.origin)?.origin ?? ''
     const id = createHash('sha256').update(JSON.stringify([this.origin, settings.profile, settings.workspace])).digest('hex')
     this.stateFile = join(app.getPath('userData'), `window-${id}.json`)
@@ -116,6 +116,8 @@ export class Shell {
       if (this.destroyed || controller.signal.aborted) return
       waiting.abort()
       await this.session.cookies.set(cookie)
+      if (this.destroyed || controller.signal.aborted) return
+      await this.afterAccess()
       if (this.destroyed || controller.signal.aborted) return
       this.open(this.origin + this.path)
     } catch {
