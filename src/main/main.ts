@@ -35,7 +35,8 @@ import { Plane } from "./plane";
 import {remi} from "./remi";
 import { Voice } from "./voice";
 import { master, Vault, profileId } from "./vault";
-import { settings, draft, shortcut } from "./validate";
+import { bindShortcuts } from "./shortcuts";
+import { settings, draft } from "./validate";
 import { deliver, type Job } from "./queue";
 const smoke = process.argv.includes("--smoke");
 if (smoke) {
@@ -127,6 +128,8 @@ function show(e: EventData) {
 function snapshot(): Snapshot {
   return {
     settings: config,
+    captureKey: bindings.get("capture") ?? "",
+    linked: !!user() && !!client(),
     user: user(),
     catalog: catalog(),
     rows: store.rows(scope()),
@@ -185,30 +188,8 @@ function fire(a: Action) {
   }
 }
 function bind(next: Settings) {
-  errors = [];
-  for (const [action, key] of Object.entries(next.keys)) {
-    const old = bindings.get(action);
-    if (old === key) continue;
-    if (!key) {
-      if (old) globalShortcut.unregister(old);
-      bindings.delete(action);
-      continue;
-    }
-    let ok = false;
-    try {
-      ok =
-        shortcut(key) &&
-        !globalShortcut.isRegistered(key) &&
-        globalShortcut.register(key, () => fire(action as Action));
-    } catch {}
-    if (!ok) {
-      errors.push("Atajo no disponible: " + key);
-      next.keys[action] = old ?? "";
-      continue;
-    }
-    if (old) globalShortcut.unregister(old);
-    bindings.set(action, key);
-  }
+  errors = bindShortcuts(next.keys, bindings, globalShortcut, (action) => fire(action as Action));
+  menu();
 }
 function menu() {
   tray.setContextMenu(
@@ -224,7 +205,7 @@ function menu() {
         ["Abrir Plane", "main"],
         ["Ajustes", "settings"],
       ].map(([label, a]) => ({
-        label,
+        label: a === "capture" && bindings.has(a) ? `${label} · ${bindings.get(a)!.replace("Space", "Espacio")}` : label,
         click: () => (a === "main" ? web.open() : fire(a as Action)),
       })),
       { type: "separator" },
@@ -601,7 +582,6 @@ async function boot() {
   tray = new Tray(icon);
   tray.setToolTip("Plane Desktop · Cliente independiente");
   tray.on("click", () => web.toggle());
-  menu();
   bind(config);
   if (migrate) {
     config.keys.capture = "Alt+Space";
@@ -636,6 +616,8 @@ async function boot() {
   powerMonitor.on("lock-screen", cancel);
   powerMonitor.on("suspend", cancel);
   powerMonitor.on("resume", () => {
+    bind(config);
+    emit({ action: "refresh" });
     lastCheck = 0;
     void pump();
   });

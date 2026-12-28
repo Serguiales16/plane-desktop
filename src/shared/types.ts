@@ -82,6 +82,8 @@ export type Row = {
   projectId?: string;
 };
 export type Snapshot = {
+  captureKey?: string;
+  linked?: boolean;
   settings: Settings;
   user?: User;
   catalog: Catalog;

@@ -304,7 +304,7 @@ function App({ snapshot, refresh }: { snapshot: Snapshot; refresh: Refresh }) {
         {!connected && (
           <span className="offline line" title="Sin conexión verificada">
             <CloudOff />
-            <span>Sin conexión</span>
+            <span>{snapshot.linked === false ? "Cuenta sin vincular" : "Sin conexión"}</span>
           </span>
         )}
         <nav className="line" aria-label="Herramientas">
@@ -313,7 +313,7 @@ function App({ snapshot, refresh }: { snapshot: Snapshot; refresh: Refresh }) {
             action={() => navigate("capture")}
             active={page === "capture"}
             label="Nueva tarea"
-            hotkey={settings.keys.capture}
+            hotkey={snapshot.captureKey ?? settings.keys.capture}
           />
           <Tool
             icon={Search}

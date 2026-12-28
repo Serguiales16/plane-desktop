@@ -213,9 +213,10 @@ export function Capture({
         document.querySelector("dialog[open]")
       )
         return;
-      if (e.altKey && (e.key === "1" || e.key === "2")) {
+      const digit = e.code === "Digit1" || e.code === "Digit2" ? e.code.slice(-1) : e.key;
+      if (e.altKey && (digit === "1" || digit === "2")) {
         e.preventDefault();
-        choose(e.key === "1" ? "Personal" : "UPANGO");
+        choose(digit === "1" ? "Personal" : "UPANGO");
       } else if (
         !e.altKey &&
         e.target instanceof Element &&
@@ -349,9 +350,13 @@ export function Capture({
         )}
         {chosen && !project && (
           <Notice alert>
-            Proyecto {draft.project} no disponible. Conserva el borrador o{" "}
+            {snapshot.linked === false
+              ? "Para crear tareas, valida tu clave personal de Plane. El acceso de Cloudflare no sustituye la clave."
+              : snapshot.connected
+                ? `No se encontró ${draft.project}. Revisa el espacio y tus permisos.`
+                : `Sin conexión y sin datos de ${draft.project}. Tu borrador sigue en este equipo.`}{" "}
             <button className="link" onClick={() => navigate("settings")}>
-              revisa la conexión
+              Abrir Cuenta
             </button>
             .
           </Notice>

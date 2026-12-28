@@ -292,8 +292,8 @@ export function Preferences({
         {tab === 2 && (
           <fieldset disabled={busy}>
             <p>
-              Selecciona un atajo y pulsa una combinación con Ctrl, Alt o
-              Windows. Los atajos funcionan mientras la aplicación esté abierta.
+              <strong>Atajo activo para nueva tarea: {shortcut(snapshot.captureKey ?? snapshot.settings.keys.capture) || "Desactivado"}</strong><br />
+              Si Windows o PowerToys usa Alt + Espacio, prueba Ctrl + Alt + Espacio. Guarda los cambios para volver a intentar el registro.
             </p>
             {Object.keys(labels).map((action) => (
               <div className="line" key={action}>
