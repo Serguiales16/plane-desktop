@@ -114,11 +114,15 @@ async function linkSession() {
   errors = errors.filter(x=>!x.startsWith("Inicia sesión"));
   emit({action:"refresh"});
 }
-async function afterAccess(){
-  if (configuring || working || quitting) throw Error();
+async function afterAccess() {
+  if (configuring || quitting) throw Error();
   configuring = true;
-  try { await linkSession() }
-  finally { configuring = false }
+  try {
+    // A background check may already be using the same profile when Access returns.
+    if (pendingSync) await pendingSync;
+    if (quitting) throw Error();
+    await linkSession();
+  } finally { configuring = false }
 }
 const emit = (event: EventData) => {
   if (ready && !local.isDestroyed()) local.webContents.send("action", event);
@@ -226,7 +230,11 @@ function menu() {
     ]),
   );
 }
-async function pump() {
+let pendingSync: Promise<void> | undefined;
+function pump() {
+  return pendingSync ??= syncOnce().finally(() => { pendingSync = undefined });
+}
+async function syncOnce() {
   if (working || configuring || !ready || Date.now() < hold) return;
   const api = client(),
     owner = user(),
@@ -600,12 +608,17 @@ async function boot() {
     app.exit(painted ? 0 : 3);
     return;
   }
+  const initialSync = pump();
   if (!process.argv.includes("--hidden")) {
     if (!store.get("app", "settings")) show({ action: "settings" });
-    else web.open();
+    else {
+      // Give a saved Access grant time to establish the board session before navigation.
+      const initialShell = web;
+      void Promise.race([initialSync, new Promise(resolve => setTimeout(resolve, 4000))])
+        .then(() => { if (!quitting && web === initialShell && !local.isVisible()) web.open() });
+    }
   }
   setInterval(() => void pump(), 5000);
-  void pump();
   const cancel = () => {
     voice.cancel();
     emit({ action: "cancel" });

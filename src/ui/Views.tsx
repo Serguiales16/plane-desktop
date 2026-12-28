@@ -296,7 +296,7 @@ export function Queue({
           <article key={r.id}>
             <div className="line wrap">
               <span className="subtle grow">
-                {r.draft.project} · {when(r.created)}
+                {snapshot.catalog[r.draft.project]?.name ?? r.draft.project} · {when(r.created)}
               </span>
               <strong className={`status ${r.status}`}>{status(r)}</strong>
             </div>

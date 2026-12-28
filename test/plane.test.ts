@@ -254,3 +254,21 @@ test('Access: la cuenta del tablero debe coincidir con la sesión y el perfil, s
   const other = simulate(u => u.pathname.endsWith('/session/') ? json({id:id(2)}) : json(who))
   await assert.rejects(other.api.connect(), deny('login'))
 })
+
+test('Los proyectos adicionales se eligen por ID, sin renombrar ni sustituir los destinos fijos',async()=>{
+ const third={...project, name:'Proyecto de prueba'}
+ const dest=`project:${project.id}` as const
+ const {api,verify}=simulate(url=>{
+  if(url.pathname===projects)return page([third])
+  if(url.pathname===`${base}members/`)return json([])
+  if(url.pathname===items)return json(item,201)
+  return page([])
+ })
+ const catalog=await api.catalog()
+ assert.equal(catalog[dest]?.name,third.name)
+ assert.equal(catalog.Personal,undefined)
+ const draft={title:'Prueba',description:'',priority:'none' as const,project:dest}
+ assert.equal((await api.create({...row,draft},catalog[dest]!)).project,dest)
+ await assert.rejects(api.create({...row,draft:{...draft,project:`project:${id(8)}`}},third))
+ verify()
+})

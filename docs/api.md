@@ -15,7 +15,7 @@ Prefijo `/api/desktop/v1/`. `P` = `workspaces/{slug}/projects/{projectId}/`, `T`
 | Operación | Petición y respuesta esperada |
 | --- | --- |
 | Identidad | `GET users/me/` → `id` y `display_name` o nombre disponible. |
-| Destinos | `GET workspaces/{slug}/projects/`. Solo nombres exactos Personal y UPANGO, ignorando mayúsculas y espacios de borde. Se excluyen archivados. Un proyecto ausente no se sustituye. |
+| Destinos | `GET workspaces/{slug}/projects/`. Personal y UPANGO, identificados por nombre, mantienen los dos primeros atajos. Los otros proyectos visibles usan su UUID y se ordenan por nombre en la captura. Se excluyen archivados. Un proyecto ausente no se sustituye. |
 | Propiedades | `GET P` + `states/`, `labels/`, `modules/` si están habilitados, y `members/`. Miembros devuelve un array directo; los otros listados usan `results`, `next_page_results`, `next_cursor`. No se fabrican estados ni etiquetas. |
 | Crear | `POST P` + `work-items/` → **201**, UUID, proyecto, título, `sequence_id` y referencia externa coincidente. JSON: `name`, `priority`, opcionalmente `description_html` escapada, `state`, `labels`, `assignees`, `target_date`; los valores de relación son UUID. Sin estado explícito decide Plane. |
 | Resolver un alta dudosa | `GET P` + `work-items/?external_id=…&external_source=plane-desktop` devuelve **un objeto**, no una página. Se verifica el par, el proyecto y se relee `GET T` comprobando también su UUID. |

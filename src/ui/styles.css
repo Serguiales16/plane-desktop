@@ -354,6 +354,7 @@ kbd {
 }
 .segments {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: 3px;
   padding: 3px;
   background: var(--wash);

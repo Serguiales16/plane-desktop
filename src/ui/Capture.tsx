@@ -161,6 +161,8 @@ export function Capture({
   const area = useRef<HTMLTextAreaElement>(null);
   const { draft, update, state } = editor;
   const { catalog, settings } = snapshot;
+  const destinations: Destination[] = ["Personal", "UPANGO", ...(Object.keys(catalog) as Destination[])
+    .filter(p => p.startsWith("project:")).sort((a,b) => (catalog[a]?.name ?? "").localeCompare(catalog[b]?.name ?? ""))];
   const chosen = details && choice === draft.project ? choice : undefined;
   const project = chosen ? catalog[chosen] : undefined;
   const compact =
@@ -213,10 +215,10 @@ export function Capture({
         document.querySelector("dialog[open]")
       )
         return;
-      const digit = e.code === "Digit1" || e.code === "Digit2" ? e.code.slice(-1) : e.key;
-      if (e.altKey && (digit === "1" || digit === "2")) {
+      const digit = /^Digit[1-9]$/.test(e.code) ? e.code.slice(-1) : e.key;
+      if (e.altKey && /^[1-9]$/.test(digit) && destinations[Number(digit)-1]) {
         e.preventDefault();
-        choose(digit === "1" ? "Personal" : "UPANGO");
+        choose(destinations[Number(digit)-1]);
       } else if (
         !e.altKey &&
         e.target instanceof Element &&
@@ -224,15 +226,12 @@ export function Capture({
         ["ArrowDown", "ArrowUp", "ArrowRight", "ArrowLeft"].includes(e.key)
       ) {
         e.preventDefault();
-        choose(
-          chosen
-            ? chosen === "Personal"
-              ? "UPANGO"
-              : "Personal"
-            : e.key === "ArrowUp" || e.key === "ArrowRight"
-              ? "UPANGO"
-              : "Personal",
-        );
+        const forward = e.key === "ArrowDown" || e.key === "ArrowRight";
+        const start = chosen ? destinations.indexOf(chosen) : -1;
+        const count = destinations.length;
+        const index = start >= 0 ? (start + (forward ? 1 : -1) + count) % count :
+          e.key === "ArrowDown" ? 0 : e.key === "ArrowRight" ? 1 : count - 1;
+        choose(destinations[index]);
       }
     }
     window.addEventListener("keydown", key);
@@ -319,20 +318,20 @@ export function Capture({
             </p>
             <div className="line wrap destination">
               <div className="segments" aria-label="Destino" role="group">
-                {(["Personal", "UPANGO"] as const).map((p, i) => (
+                {destinations.map((p, i) => (
                   <button
                     key={p}
                     disabled={disabled}
                     aria-pressed={chosen === p}
-                    title={`${p} · Alt + ${i + 1}`}
-                    aria-keyshortcuts={`Alt+${i + 1}`}
+                    title={catalog[p]?.name ?? p}
+                    aria-keyshortcuts={i < 9 ? `Alt+${i + 1}` : undefined}
                     onClick={() => {
                       choose(p);
                     }}
                   >
                     {i ? <BriefcaseBusiness /> : <UserRound />}
-                    {p}
-                    <kbd>Alt {i + 1}</kbd>
+                    {catalog[p]?.name ?? p}
+                    {i < 9 && <kbd>Alt {i + 1}</kbd>}
                   </button>
                 ))}
               </div>

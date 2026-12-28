@@ -1,4 +1,4 @@
-export type Destination = "Personal" | "UPANGO";
+export type Destination = "Personal" | "UPANGO" | `project:${string}`;
 export type Priority = "none" | "urgent" | "high" | "medium" | "low";
 export type FileData = { name: string; mime: string; data: string }; // raw base64, not data URL
 export type Draft = {

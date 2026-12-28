@@ -1,5 +1,5 @@
 import { z } from "zod";
-export const destination = z.enum(["Personal", "UPANGO"]);
+export const destination = z.union([z.enum(["Personal", "UPANGO"]), z.templateLiteral(["project:", z.uuid()])]);
 const id = z.string().max(120);
 export const settings = z.strictObject({
   origin: z

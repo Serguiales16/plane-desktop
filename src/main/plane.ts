@@ -168,11 +168,11 @@ export class Plane {
   async catalog(): Promise<Catalog> {
     const catalog: Catalog = {}
     const projects = await this.#list(this.#projects, 'id,name,identifier,archived_at,module_view,default_state')
-    for (const dest of destinations) {
-      const matches = projects.filter(p => !p.archived_at && string(p.name).trim().toLowerCase() === dest.toLowerCase())
-      if (!matches.length) continue
-      if (matches.length !== 1) throw incompatible()
-      const project = matches[0]
+    for (const project of projects) {
+      if (project.archived_at || !project.id) continue
+      const name = string(project.name).trim().toLowerCase()
+      const dest: Destination = destinations.find(d => d.toLowerCase() === name) ?? `project:${uuid(project.id)}`
+      if (catalog[dest]) throw incompatible()
       const base = `${this.#projects}${uuid(project.id)}/`
       const [states, labels, modules, members] = await Promise.all([
         this.#list(`${base}states/`, 'id,name,default'),
@@ -209,7 +209,7 @@ export class Plane {
     const owner = today && await this.me()
     const terms = normalize(text).split(/\s+/)
     const hits = new Map<string, Hit>()
-    for (const dest of destinations) {
+    for (const dest of Object.keys(catalog) as Destination[]) {
       const project = catalog[dest]
       if (!project) continue
       const path = `${this.#projects}${uuid(project.id)}/work-items/`
@@ -225,7 +225,8 @@ export class Plane {
   }
 
   #items(row: Row, project: Project): string {
-    if (row.projectId && row.projectId !== project.id || project.name.trim().toLowerCase() !== row.draft.project.toLowerCase() ||
+    if (row.projectId && row.projectId !== project.id || (row.draft.project.startsWith('project:') ? row.draft.project !== `project:${project.id}` :
+        project.name.trim().toLowerCase() !== row.draft.project.toLowerCase()) ||
         !/^[\w-]{1,180}$/.test(row.id) || row.remote && row.remote.project !== row.draft.project) throw incompatible()
     return `${this.#projects}${uuid(project.id)}/work-items/`
   }

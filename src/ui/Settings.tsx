@@ -442,11 +442,7 @@ export function Preferences({
           disabled={busy || voice.busy || modelBusy}
           onClick={() => void submit()}
         >
-          {busy
-            ? "Guardando…"
-            : tab === 0
-              ? "Guardar ajustes"
-              : "Guardar ajustes"}
+          {busy ? "Guardando…" : "Guardar ajustes"}
         </button>
       </footer>}
       {confirm && (
