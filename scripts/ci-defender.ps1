@@ -9,16 +9,22 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hoste
 function Show-State($s) {
     Write-Host "Defender CI: mode=$($s.AMRunningMode) service=$($s.AMServiceEnabled) antivirus=$($s.AntivirusEnabled) realtime=$($s.RealTimeProtectionEnabled) outdated=$($s.DefenderSignaturesOutOfDate) signatures=$($s.AntivirusSignatureVersion) age=$($s.AntivirusSignatureAge)"
 }
+function CurrentSignatures($s) {
+    return ($s.DefenderSignaturesOutOfDate -eq $false -and $s.AntivirusSignatureVersion -and
+        $s.AntivirusSignatureAge -eq 0 -and $s.AntivirusSignatureLastUpdated -gt (Get-Date).AddDays(-1))
+}
 function Ready($s) {
     return ($s.AMServiceEnabled -and $s.AntivirusEnabled -and $s.RealTimeProtectionEnabled -and
-        $s.DefenderSignaturesOutOfDate -eq $false -and $s.AntivirusSignatureVersion -and $s.AntivirusSignatureAge -le 1)
+        (CurrentSignatures $s))
 }
 $s = Get-MpComputerStatus
 Show-State $s
 if (!$VerifyOnly) {
     if (!$s.RealTimeProtectionEnabled) { Set-MpPreference -DisableRealtimeMonitoring $false }
-    try { Update-MpSignature -UpdateSource MMPC -ErrorAction Stop }
-    catch { Update-MpSignature -UpdateSource MicrosoftUpdateServer -ErrorAction Stop }
+    if (!(CurrentSignatures $s)) {
+        try { Update-MpSignature -UpdateSource MMPC -ErrorAction Stop }
+        catch { Update-MpSignature -UpdateSource MicrosoftUpdateServer -ErrorAction Stop }
+    }
     for ($i = 0; $i -lt 20; $i++) {
         $s = Get-MpComputerStatus
         if (Ready $s) { break }
