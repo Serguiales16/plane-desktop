@@ -1,0 +1,37 @@
+name: Publish verified alpha.3 once
+on: workflow_dispatch
+permissions:
+  actions: read
+  contents: write
+jobs:
+  release:
+    if: github.event.repository.private && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      VERSION: 0.1.0-alpha.3
+      MODE: unsigned
+      EXPECTED_SHA256: 41e20e5c9276de9c09df834d13d56a385c012d8a4f892de5e684aca370584864
+      SOURCE_SHA: 67da68aae88065d0e9da590e7f65c7788a84845a
+      BUILD_RUN: '52357156186'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify original Windows run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN" | jq -e --arg sha "$SOURCE_SHA" '.conclusion == "success" and .head_branch == "main" and .head_sha == $sha and .path == ".github/workflows/windows.yml"'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '52357156186'
+          name: Plane-Desktop-x64-private-test
+          path: verified
+      - name: Publish existing installer without rebuilding
+        working-directory: verified
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANGELOG: 'Captura rápida con Alt+Espacio, selección explícita de proyecto (Alt+1 o Alt+2), borradores e icono de Plane.'
+        run: bash ../scripts/publish-windows.sh

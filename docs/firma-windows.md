@@ -1,6 +1,6 @@
 # Firma de Plane Desktop para Windows x64
 
-**Estado:** no consta un certificado de firma de código autorizado para este cliente. Configurar la firma no firma las alfas anteriores. No distribuir resultados de compilaciones fallidas ni los de `release/unsigned/`.
+**Estado:** no consta un certificado de firma de código autorizado para este cliente. Configurar la firma no firma las alfas anteriores. No distribuir resultados de compilaciones fallidas ni ejecutables locales sin verificar.
 
 ## Preparar una entrega
 
@@ -37,9 +37,9 @@ Si falta el sello, no aparece `Valid` y `Authenticode`, falla el hash o no se pu
 
 ## Ensayos y CI
 
-`npm run win:unsigned` genera **solo para pruebas** `release/unsigned/Plane-Desktop-<versión>-x64-unsigned.exe`. Conserva los iconos y metadatos, sin solicitar firma. Comprobar el icono de Plane en el Explorador, la ventana principal, la captura, la bandeja a varias escalas, NSIS y el desinstalador. La [atribución](../resources/Plane-NOTICE.txt), el original y la licencia viajan en `resources/client/`.
+`npm run win:unsigned` genera `release/unsigned/Plane-Desktop-<versión>-x64-unsigned.exe`. Conserva los iconos y metadatos, sin solicitar firma. Comprobar el icono de Plane en el Explorador, la ventana principal, la captura, la bandeja a varias escalas, NSIS y el desinstalador. La [atribución](../resources/Plane-NOTICE.txt), el original y la licencia viajan en `resources/client/`.
 
-El flujo manual sobre una rama ejecuta el ensayo sin subir el instalador. Una etiqueta `v*` exige firma antes de probar, volver a verificar, calcular SHA-256 y subir artefactos. **El runner alojado actual no se aprovisiona con una clave**: la variable `PLANE_SIGNING_THUMBPRINT` no basta por sí sola. La entrega seguirá bloqueada hasta disponer de un entorno de firma expresamente autorizado. No añadir material privado al repositorio ni exponer la clave a código o etiquetas sin revisar. Antes de distribuir, revisar también las condiciones de uso de la marca y la licencia del icono.
+En el repositorio privado, actualizar la versión en `package.json` y `package-lock.json`. Ejecutar Windows x64 sobre `main` o subir la etiqueta coincidente `v<versión>`. Se publica el instalador y `SHA256SUMS.txt` en Releases tras superar todos los controles. No reutilizar versiones publicadas. Sin `PLANE_SIGNING_THUMBPRINT` se publica con sufijo `-unsigned.exe` y aviso explícito. Configurar la variable solo en un entorno con certificado autorizado: en ese caso se exige firma válida y no se cambia a modo sin firma ante errores. No añadir material privado al repositorio.
 
 ## Comprobación antes de cualquier prueba en Windows
 
@@ -49,4 +49,4 @@ El análisis estático no verifica la reputación de SmartScreen ni el comportam
 
 ### Prueba privada en GitHub Actions
 
-El flujo manual sobre `main` en el repositorio privado genera únicamente un ZIP de prueba de siete días, no una Release. En la VM efímera de GitHub, `ci-defender.ps1` activa la protección en tiempo real si hace falta y exige firmas vigentes de menos de 24 horas antes de compilar. Solo solicita una actualización si no cumplen ese requisito. El análisis local `defender.ps1` sigue sin modificar preferencias. Tras el análisis y el arranque de prueba, el flujo instala NSIS sin interacción en un directorio temporal nuevo, coteja los binarios y `app.asar`, analiza la instalación y vuelve a comprobar la protección y las detecciones. No reproduce la descarga interactiva desde un navegador ni los avisos de reputación de SmartScreen.
+La copia temporal de Actions caduca a los siete días; los archivos de Releases no dependen de esa copia. En la VM efímera de GitHub, `ci-defender.ps1` activa la protección en tiempo real si hace falta y exige firmas vigentes de menos de 24 horas antes de compilar. Solo solicita una actualización si no cumplen ese requisito. El análisis local `defender.ps1` sigue sin modificar preferencias. Tras el análisis y el arranque de prueba, el flujo instala NSIS sin interacción en un directorio temporal nuevo, coteja los binarios y `app.asar`, analiza la instalación y vuelve a comprobar la protección y las detecciones. No reproduce la descarga interactiva desde un navegador ni los avisos de reputación de SmartScreen.

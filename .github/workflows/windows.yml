@@ -7,7 +7,14 @@ permissions:
   contents: read
 jobs:
   windows:
+    if: github.event.repository.private && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: windows-2025
+    env:
+      MODE: ${{ vars.PLANE_SIGNING_THUMBPRINT != '' && 'signed' || 'unsigned' }}
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+      mode: ${{ steps.package.outputs.mode }}
+      sha256: ${{ steps.package.outputs.sha256 }}
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
@@ -24,23 +31,23 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm test
       - name: Build signed release (requires an authorized Windows certificate)
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: env.MODE == 'signed'
         run: npm run win
         env:
           PLANE_SIGNING_THUMBPRINT: ${{ vars.PLANE_SIGNING_THUMBPRINT }}
-      - name: Build unsigned smoke test only
-        if: "!startsWith(github.ref, 'refs/tags/v')"
+      - name: Build unsigned Windows installer
+        if: env.MODE == 'unsigned'
         run: npm run win:unsigned
       - name: Scan installer and unpacked app with Microsoft Defender before execution
         shell: pwsh
         run: |
-          $mode = if ($env:GITHUB_REF -like 'refs/tags/v*') { 'signed' } else { 'unsigned' }
+          $mode = $env:MODE
           ./scripts/defender.ps1 -Mode $mode
       - name: Check packaged runtime, local renderer, DPAPI, SQLite and voice engine
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $root = if ($env:GITHUB_REF -like 'refs/tags/v*') { '.\release' } else { '.\release\unsigned' }
+          $root = if ($env:MODE -eq 'signed') { '.\release' } else { '.\release\unsigned' }
           $engine = "$root\win-unpacked\resources\client\whisper\whisper-cli.exe"
           if (!(Test-Path $engine)) {throw 'No whisper.cpp'}
           & $engine --help
@@ -53,7 +60,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           ./scripts/ci-defender.ps1 -VerifyOnly
-          $root = if ($env:GITHUB_REF -like 'refs/tags/v*') { '.\release' } else { '.\release\unsigned' }
+          $root = if ($env:MODE -eq 'signed') { '.\release' } else { '.\release\unsigned' }
           $exe = @(Get-ChildItem "$root/Plane-Desktop-*-x64*.exe")
           if ($exe.Count -ne 1) { throw 'Expected one installer' }
           $target = Join-Path $env:RUNNER_TEMP "Plane-test-$([guid]::NewGuid())"
@@ -65,62 +72,57 @@ jobs:
           Start-MpScan -ScanType CustomScan -ScanPath $target
           ./scripts/ci-defender.ps1 -VerifyOnly
           Write-Host 'NSIS installed and scanned without detections'
-      - name: Checksum for private manual test
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.event.repository.private
-        shell: pwsh
-        run: |
-          $exe = @(Get-ChildItem release/unsigned/Plane-Desktop-*-x64-unsigned.exe)
-          if ($exe.Count -ne 1) {throw 'Expected one private test installer'}
-          $hash = (Get-FileHash $exe[0].FullName -Algorithm SHA256).Hash.ToLower()
-          "$hash  $($exe[0].Name)" | Set-Content release/unsigned/SHA256SUMS.txt -Encoding ascii
-          "NSIS SHA256: $hash" >> $env:GITHUB_STEP_SUMMARY
-      - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.event.repository.private
-        with:
-          name: Plane-Desktop-x64-private-test
-          path: |
-            release/unsigned/Plane-Desktop-*-x64-unsigned.exe
-            release/unsigned/SHA256SUMS.txt
-          if-no-files-found: error
-          retention-days: 7
-      - name: Verify the shipped binaries again before hashing
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Verify the installer and calculate the release checksum
+        id: package
         shell: pwsh
         env:
           PLANE_SIGNING_THUMBPRINT: ${{ vars.PLANE_SIGNING_THUMBPRINT }}
         run: |
           $ErrorActionPreference = 'Stop'
-          npm run win:verify
-          if ($LASTEXITCODE -ne 0) {throw 'Authenticode verification failed'}
-          $exe = Get-ChildItem release/Plane-Desktop-*-x64.exe
-          if ($exe.Count -ne 1) {throw 'Expected one installer'}
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") { throw 'Tag/version mismatch' }
+          $root = 'release/unsigned'
+          $suffix = '-unsigned'
+          if ($env:MODE -eq 'signed') {
+            npm run win:verify
+            if ($LASTEXITCODE -ne 0) {throw 'Authenticode verification failed'}
+            $root = 'release'
+            $suffix = ''
+          }
+          $exe = Get-Item -LiteralPath "$root/Plane-Desktop-$version-x64$suffix.exe"
           $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower()
-          "$hash  $($exe.Name)" | Set-Content release/SHA256SUMS.txt -Encoding ascii
-          Write-Host "NSIS SHA256: $hash"
+          "$hash  $($exe.Name)" | Set-Content "$root/SHA256SUMS.txt" -Encoding ascii
+          "version=$version", "mode=$env:MODE", "sha256=$hash", "root=$root", "exe=$($exe.Name)" | Add-Content $env:GITHUB_OUTPUT
+          "NSIS SHA256: $hash" >> $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v4
-        if: startsWith(github.ref, 'refs/tags/v')
         with:
           name: windows-x64
           path: |
-            release/Plane-Desktop-*-x64.exe
-            release/SHA256SUMS.txt
+            ${{ steps.package.outputs.root }}/${{ steps.package.outputs.exe }}
+            ${{ steps.package.outputs.root }}/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 7
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
     needs: windows
+    if: github.event.repository.private && needs.windows.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: windows-x64
-      - name: Publish private prerelease
+          path: verified
+      - name: Publish new private Windows release
+        working-directory: verified
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -eu
-          sha256sum --check SHA256SUMS.txt
-          test -f "Plane-Desktop-${GITHUB_REF_NAME#v}-x64.exe"
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "Plane Desktop $GITHUB_REF_NAME · Windows x64" --notes 'Cliente independiente. Comprueba el editor Authenticode y SHA256SUMS.txt. No se actualiza automáticamente. Consulta README y pruebas pendientes antes de instalar.' Plane-Desktop-*-x64.exe SHA256SUMS.txt
+          VERSION: ${{ needs.windows.outputs.version }}
+          MODE: ${{ needs.windows.outputs.mode }}
+          EXPECTED_SHA256: ${{ needs.windows.outputs.sha256 }}
+          SOURCE_SHA: ${{ github.sha }}
+          BUILD_RUN: ${{ github.run_id }}
+        run: bash ../scripts/publish-windows.sh

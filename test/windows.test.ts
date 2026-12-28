@@ -9,7 +9,7 @@ import { DebugLogger } from 'builder-util'
 import { NtExecutable, NtExecutableResource, Resource } from 'resedit'
 import { signingConfig } from '../scripts/windows.ts'
 
-test('La entrega requiere huella explícita y firma SHA-256 con sello; el ensayo queda aislado', async () => {
+test('El modo firmado requiere huella explícita y firma SHA-256 con sello; el ensayo queda aislado', async () => {
   for (const invalid of [undefined, '', 'editor', 'f'.repeat(39), 'g'.repeat(40)]) {
     assert.throws(() => signingConfig(invalid), /PLANE_SIGNING_THUMBPRINT/)
   }
@@ -58,7 +58,7 @@ test('Antes de ejecutar o publicar, Windows debe comprobar el instalador y la ap
   const workflow = await readFile('.github/workflows/windows.yml', 'utf8')
   const scan = workflow.indexOf('./scripts/defender.ps1 -Mode $mode')
   assert.ok(scan > workflow.indexOf('npm run win:unsigned'))
-  for (const step of ['& $engine --help', 'Start-Process', 'actions/upload-artifact', 'gh release create']) {
+  for (const step of ['& $engine --help', 'Start-Process', 'actions/upload-artifact', 'bash ../scripts/publish-windows.sh']) {
     assert.ok(workflow.indexOf(step) > scan)
   }
   const gate = await readFile('scripts/defender.ps1', 'utf8')
@@ -82,4 +82,20 @@ test('La VM exige protección antes de compilar y revisa la instalación antes d
   assert.match(ci, /Get-MpThreatDetection/)
   assert.match(ci, /Set-MpPreference -DisableRealtimeMonitoring \$false/)
   assert.doesNotMatch(ci + workflow, /ExclusionPath|DisableRemediation|DisableRealtimeMonitoring\s+\$true/i)
+})
+
+test('Las nuevas versiones privadas se publican tras Windows con o sin certificado', async () => {
+  const workflow = await readFile('.github/workflows/windows.yml', 'utf8')
+  const release = workflow.slice(workflow.indexOf('\n  release:'))
+  assert.match(workflow, /refs\/heads\/main/)
+  assert.match(workflow, /refs\/tags\/v/)
+  assert.match(workflow, /PLANE_SIGNING_THUMBPRINT != '' && 'signed' \|\| 'unsigned'/)
+  assert.match(release, /needs: windows/)
+  assert.match(release, /github.event.repository.private && needs.windows.result == 'success'/)
+  assert.match(release, /needs.windows.outputs.sha256/)
+  const script = await readFile('scripts/publish-windows.sh', 'utf8')
+  assert.ok(script.indexOf('gh release create') > script.indexOf('sha256sum --check --strict'))
+  assert.match(script, /--target "\$SOURCE_SHA"/)
+  assert.match(script, /--prerelease/)
+  assert.match(script, /Sin firma Authenticode/)
 })
