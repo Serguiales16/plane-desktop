@@ -1,0 +1,9 @@
+Plane Desktop es un cliente independiente, no oficial ni patrocinado por Plane.
+Icono de Plane CE v1.5.3: Copyright (c) 2023-present Plane Software, Inc. and contributors
+SPDX-License-Identifier: AGPL-3.0-only (véase Plane-AGPL-3.0.txt).
+Fuente: makeplane/plane @ 940e27cb8a31c153d9a96cc17934235c0149c9c8
+apps/web/public/favicon/android-chrome-512x512.png
+
+icon.png es el original sin cambios. El 28 de diciembre de 2026 se convirtió
+a icon.ico de 32 bits (16, 20, 24, 32, 40, 48, 64, 128 y 256 px) para Windows,
+sin rediseñar ni recolorear el logotipo. La marca pertenece a su titular.

@@ -1,6 +1,6 @@
 # Verificación
 
-- Ubuntu 26.04, Node 24, Electron 45.8.2, Plane CE v1.5.3 (API v1). Compilación, TypeScript estricto y 29 pruebas de Node. Modelo local no descargado en Linux. Repetir con `npm test` y `npm run build`.
+- Ubuntu 26.04, Node 24, Electron 45.8.2, Plane CE v1.5.3 (API v1). Compilación, TypeScript estricto y 31 pruebas de Node. Incluyen la configuración de electron-builder y la incrustación del icono en un PE sintético; **no** acreditan una firma real ni la apariencia en Windows. Repetir con `npm test` y `npm run build`.
 - Réplica Docker aislada con cuenta sintética: alta de administrador, inicio repetido de sesión, dos proyectos de prueba, adaptador TypeScript con transporte de ensayo en la réplica: consulta de usuario, catálogo, creación con solo título HTTP 201, reconciliación por ID externo y relectura HTTP 200. No se usaron las cuentas o proyectos de producción. No prueba el paso por Access.
 - Chromium Linux, React empaquetado con IPC simulado: `node scripts/screenshots.mjs` tras compilar. 30 de 30 activaciones con foco, P95 de 32,9 ms en el ensayo del renderizador (dos frames). **No es una medida del atajo global ni de una ventana de Windows**. Las capturas son de la interfaz local, no de Plane remoto. Prueba de teclado con Alt+2 y doble Enter, una única operación.
 - Voz sintética en español, pasarela ASGI aislada sobre REMI y API real: GPT-4o Transcribe devolvió la frase de prueba correctamente en 0,77 s en una muestra. No es un benchmark. Falta validar el enlace de dispositivo en producción.

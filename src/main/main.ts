@@ -12,7 +12,6 @@ import {
   powerMonitor,
   screen,
   shell as external,
-  nativeImage,
 } from "electron";
 import { join, basename, extname } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -47,6 +46,7 @@ if (smoke) {
 const base = app.isPackaged
   ? join(process.resourcesPath, "client")
   : join(app.getAppPath(), "resources");
+const icon = join(base, process.platform === "win32" ? "icon.ico" : "icon.png");
 const html = join(__dirname, "../dist/index.html"),
   url = pathToFileURL(html).href;
 const defaults: Settings = {
@@ -542,6 +542,7 @@ async function boot() {
   config = store.get("app", "settings") ?? defaults;
   const ses = session.fromPartition("local-ui");
   local = new BrowserWindow({
+    icon,
     width: 760,
     height: 620,
     minWidth: 430,
@@ -592,12 +593,8 @@ async function boot() {
     emit({ action: "progress", progress }),
   );
   web = new Shell(config, remote(config), local, show, base);
-  tray = new Tray(
-    nativeImage
-      .createFromPath(join(base, "icon.png"))
-      .resize({ width: 24, height: 24 }),
-  );
-  tray.setToolTip("Plane Desktop");
+  tray = new Tray(icon);
+  tray.setToolTip("Plane Desktop · Cliente independiente");
   tray.on("click", () => web.toggle());
   menu();
   bind(config);

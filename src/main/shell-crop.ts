@@ -56,6 +56,7 @@ export async function selectRegion(resources: string, windows: BrowserWindow[], 
     let primary: BrowserWindow | undefined
     const loaded = screens.map(display => {
       const win = new BrowserWindow({
+        icon: join(resources, process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
         ...display.bounds, show: false, frame: false, transparent: true, alwaysOnTop: true,
         skipTaskbar: true, hasShadow: false, resizable: false, movable: false, minimizable: false,
         maximizable: false, fullscreenable: false, backgroundColor: '#00000000',

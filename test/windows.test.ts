@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import test from 'node:test'
+import { getConfig, validateConfiguration } from 'app-builder-lib/out/util/config/config.js'
+import { editWindowsResources } from 'app-builder-lib/out/util/resEdit.js'
+import { DebugLogger } from 'builder-util'
+import { NtExecutable, NtExecutableResource, Resource } from 'resedit'
+import { signingConfig } from '../scripts/windows.ts'
+
+test('La entrega requiere huella explícita y firma SHA-256 con sello; el ensayo queda aislado', async () => {
+  for (const invalid of [undefined, '', 'editor', 'f'.repeat(39), 'g'.repeat(40)]) {
+    assert.throws(() => signingConfig(invalid), /PLANE_SIGNING_THUMBPRINT/)
+  }
+  const pin = 'ab'.repeat(20)
+  const signed = await getConfig(process.cwd(), null, signingConfig(pin))
+  const unsigned = await getConfig(process.cwd(), null, undefined)
+  for (const config of [signed, unsigned]) {
+    await validateConfiguration(config, new DebugLogger(false))
+    assert.equal(config.win?.signAndEditExecutable, true)
+    assert.equal(config.win?.icon, 'resources/icon.ico')
+    for (const key of ['installerIcon', 'uninstallerIcon', 'installerHeaderIcon'] as const) {
+      assert.equal(config.nsis?.[key], config.win.icon)
+    }
+    assert.deepEqual(config.win.signExts, ['!whisper-cli.exe'])
+  }
+  assert.equal(signed.forceCodeSigning, true)
+  assert.equal(signed.win?.signExecutable, true)
+  assert.equal(signed.win?.signtoolOptions?.certificateSha1, pin.toUpperCase())
+  assert.deepEqual(signed.win?.signtoolOptions?.signingHashAlgorithms, ['sha256'])
+  assert.ok(signed.win?.signtoolOptions?.rfc3161TimeStampServer)
+  assert.equal(unsigned.win?.signExecutable, false)
+  assert.equal(unsigned.directories?.output, 'release/unsigned')
+  assert.match(unsigned.win?.artifactName ?? '', /-unsigned\./)
+})
+
+test('El editor PE de electron-builder incrusta los nueve tamaños del icono de Plane', async t => {
+  const original = await readFile('resources/icon.png')
+  assert.equal(createHash('sha256').update(original).digest('hex'), 'bb3b9fa41ed7fb16a056b33507e1746ebe63f7ef3ff8dc3aa677fbf39fe488c2')
+  const dir = await mkdtemp('.test-icon-')
+  t.after(() => rm(dir, {recursive: true, force: true}))
+  const file = join(dir, 'fixture.exe')
+  await writeFile(file, Buffer.from(NtExecutable.createEmpty(false, false).generate()))
+  await editWindowsResources({file, iconPath: 'resources/icon.ico', fileVersion: '1.0.0', productVersion: '1.0.0', versionStrings: {}})
+  const { entries } = NtExecutableResource.from(NtExecutable.from(await readFile(file)))
+  const [group] = Resource.IconGroupEntry.fromEntries(entries)
+  assert.equal(group.getIconItemsFromEntries(entries).length, 9)
+  const sizes = group.icons.map(icon => {
+    assert.equal(icon.width, icon.height)
+    assert.equal(icon.bitCount, 32)
+    return icon.width || 256 // En RT_GROUP_ICON, el ancho de 256 px se codifica como 0.
+  })
+  assert.deepEqual(sizes, [16, 20, 24, 32, 40, 48, 64, 128, 256])
+})

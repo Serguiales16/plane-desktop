@@ -1,10 +1,10 @@
 # Plane Desktop · Windows x64
 
-Cliente personal **independiente** de Plane, no oficial. Versión alfa de prueba sin firma. La ventana principal carga Plane CE real, no una copia del tablero. Los formularios de escritorio son locales. No hay integración ni credenciales de Azure. No requiere instalar Python, un modelo remoto o un servicio nuevo en el servidor.
+Cliente personal **independiente** de Plane, no oficial. Las alfas anteriores no están firmadas. La entrega con [firma Authenticode](docs/firma-windows.md) requiere todavía un certificado autorizado. La ventana principal carga Plane CE real, no una copia del tablero. Los formularios de escritorio son locales. No hay integración ni credenciales de Azure. No requiere instalar Python, un modelo remoto o un servicio nuevo en el servidor.
 
 ## Primer inicio
 
-1. Desde Releases descarga el instalador NSIS x64 y `SHA256SUMS.txt`. Compara `Get-FileHash .\Plane-Desktop-*-x64.exe -Algorithm SHA256`. Si no coincide o la organización bloquea la instalación, detente. No desactives protecciones del sistema. Esta versión no está firmada. Instala por usuario en un equipo personal autorizado.
+1. Antes de ejecutar un instalador NSIS x64, compara `Get-FileHash .\Plane-Desktop-*-x64.exe -Algorithm SHA256` con `SHA256SUMS.txt` y [verifica la firma y el editor](docs/firma-windows.md). Si falta la firma, no coincide el editor o el hash, o la organización bloquea la instalación, detente. No desactives protecciones del sistema. Instala por usuario en un equipo personal autorizado.
 2. Desde la bandeja abre Plane. Completa Cloudflare Access y el inicio de sesión propio de Plane. La sesión de un navegador externo no se transfiere. Si falla el inicio integrado, usa la opción del navegador para consultar el tablero; esto no autentica por sí solo la captura.
 3. En Ajustes confirma `https://plane.serguialescloud.dev`, el slug del espacio (`personal`) y un nombre de perfil distinto para cada cuenta. Introduce una clave personal de Plane, no de Azure. Se valida antes de persistirla. No se crean proyectos ni se cambia un destino por otro. El espacio debe contener Personal o UPANGO para poder enviar. Si falta el destino, conserva el borrador.
 4. Ctrl+Alt+Espacio abre la captura. Alt+1/2 cambia destino, Enter confirma desde el título, Ctrl+Enter desde la descripción. Esc conserva borrador; durante la grabación cancela. Ctrl+Alt+V inicia/detiene el dictado. P muestra la principal, F busca, S recorta, B lee el portapapeles (todos con Ctrl+Alt). Atajos configurables mientras la app siga ejecutándose. Cierra a bandeja o usa Salir para terminar.
@@ -16,7 +16,11 @@ La clave de contenido se protege con `safeStorage` (DPAPI bajo Windows). SQLite 
 
 ## Desarrollo y entrega
 
-Node 24.22.3, npm, TypeScript estricto y Electron 45. `npm ci --ignore-scripts`, `npm test`, `npm run build`. Para ejecutar en desarrollo: `npx --no-install install-electron` y `npm run dev`. Para dictado en Windows: `npm run whisper`. Compilación: `npm run win` en Windows x64. `node:sqlite` es parte de Node, no un addon recompilado. El motor y DLL CPU van fuera de ASAR. El comando usa electron-builder sin publicación automática. GitHub Actions ejecuta controles y NSIS; una etiqueta `v` idéntica a la versión de package.json habilita una *prerelease* con hash después de las pruebas. No hay actualización automática: no se activará electron-updater sin firma, editor verificado y canal de confianza. No incluir credenciales en el repositorio.
+Node 24.22.3, npm, TypeScript estricto y Electron 45. `npm ci --ignore-scripts`, `npm test`, `npm run build`. Para ejecutar en desarrollo: `npx --no-install install-electron` y `npm run dev`. Para dictado en Windows: `npm run whisper`. `node:sqlite` es parte de Node, no un addon recompilado. El motor y DLL CPU van fuera de ASAR.
+
+En Windows x64, `npm run win` exige firma y verificación; `npm run win:unsigned` es solo para ensayos sin distribución. Ninguno publica. Las etiquetas `v*` requieren una firma válida antes de generar la *prerelease*. No hay actualizaciones automáticas. Ver [requisitos y comprobación de firma](docs/firma-windows.md).
+
+Icono de Plane CE v1.5.3 © Plane Software, Inc. y colaboradores. Se incluye el [original](resources/icon.png), su conversión a ICO, [atribución](resources/Plane-NOTICE.txt) y [licencia AGPL-3.0-only](resources/Plane-AGPL-3.0.txt). El uso de la marca no indica patrocinio ni identifica al editor del cliente.
 
 Ver [contrato](docs/api.md), [ventanas y límites](docs/shell.md) y [voz local](docs/voz.md). Las pruebas sintéticas no certifican el micrófono, la renovación de Access, el teclado español ni un equipo Windows físico. No usar datos de empresa en los ensayos.
 

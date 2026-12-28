@@ -5,6 +5,9 @@ release/
 .env*
 *.pem
 *.pfx
+*.p12
+*.key
+*.pvk
 *.db*
 *.log
 *.bin

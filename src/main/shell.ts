@@ -127,6 +127,7 @@ export class Shell {
     const display = screen.getAllDisplays().find(d => d.id === saved.display)
     const work = (display ?? screen.getDisplayNearestPoint(screen.getCursorScreenPoint())).workArea
     const win = this.main = new BrowserWindow({
+      icon: join(this.resources, process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
       ...fitBounds(work, saved.bounds), show: false, title: 'Plane Desktop', autoHideMenuBar: true,
       minWidth: Math.min(640, work.width), minHeight: Math.min(420, work.height),
       webPreferences: {...isolated, partition: 'plane-recovery'}

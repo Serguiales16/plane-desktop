@@ -16,13 +16,15 @@
     "build": "npm run typecheck && node scripts/build.mjs && vite build",
     "dev": "npm run build && electron . --dev",
     "whisper": "node scripts/whisper.mjs",
-    "win": "npm run build && npm run whisper && electron-builder --win nsis --x64 --publish never"
+    "win": "node scripts/windows.ts signed",
+    "win:verify": "node scripts/windows.ts verify",
+    "win:unsigned": "node scripts/windows.ts unsigned"
   },
   "build": {
     "appId": "dev.serguiales.plane.desktop",
     "productName": "Plane Desktop",
     "directories": {
-      "output": "release"
+      "output": "release/unsigned"
     },
     "files": [
       "dist/**/*",
@@ -32,7 +34,8 @@
     "extraResources": [
       {
         "from": "resources",
-        "to": "client"
+        "to": "client",
+        "filter": ["crop.html", "icon.ico", "icon.png", "Plane-*.txt", "whisper/whisper-cli.exe", "whisper/*.dll", "whisper/LICENSE.txt", "whisper/manifest.json"]
       }
     ],
     "asar": true,
@@ -42,10 +45,15 @@
         "nsis"
       ],
       "icon": "resources/icon.ico",
-      "signAndEditExecutable": false,
-      "artifactName": "Plane-Desktop-${version}-x64.${ext}"
+      "signAndEditExecutable": true,
+      "signExecutable": false,
+      "signExts": ["!whisper-cli.exe"],
+      "artifactName": "Plane-Desktop-${version}-x64-unsigned.${ext}"
     },
     "nsis": {
+      "installerIcon": "resources/icon.ico",
+      "installerHeaderIcon": "resources/icon.ico",
+      "uninstallerIcon": "resources/icon.ico",
       "oneClick": true,
       "perMachine": false,
       "allowElevation": false,
