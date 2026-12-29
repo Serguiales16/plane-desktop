@@ -13,6 +13,12 @@ import {
 export function updateController(local: BrowserWindow, busy: () => boolean) {
   const current = app.getVersion(),
     dir = join(app.getPath("userData"), "updates");
+  // Compile-time channel: never hand a local build to the NSIS updater, even via IPC.
+  if (process.env.PLANE_BUILD_CHANNEL === "local") {
+    return async (_action: UpdateAction): Promise<UpdateStatus> => ({
+      current, phase: "idle", localBuild: true,
+    });
+  }
   let state: UpdateStatus = { current, phase: "idle" };
   let candidate: Candidate | undefined,
     path: string | undefined,

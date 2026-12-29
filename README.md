@@ -2,6 +2,10 @@
 
 Cliente personal **independiente** de Plane, no oficial. Las alfas anteriores no están firmadas. La entrega con [firma Authenticode](docs/firma-windows.md) requiere todavía un certificado autorizado. La ventana principal carga Plane CE real, no una copia del tablero. Los formularios de escritorio son locales. No hay integración ni credenciales de Azure. No requiere instalar Python, un modelo remoto o un servicio nuevo en el servidor.
 
+## Compilación local para uso personal (Windows x64)
+
+[Guía de compilación, actualización y reversión](docs/windows-local.md) · [Prompt para el agente de Windows](docs/agente-windows.md). Usa `Actualizar-Plane.ps1` con un commit revisado. Este canal no usa instalador, no publica y no se actualiza desde Releases. La alternativa de abajo es para el canal de distribución.
+
 ## Primer inicio
 
 1. Descarga el instalador y `SHA256SUMS.txt` desde Releases del repositorio oficial del cliente. Compara `Get-FileHash .\Plane-Desktop-*-x64*.exe -Algorithm SHA256` con el hash publicado. Las versiones `-unsigned.exe` se identifican como no firmadas y pueden mostrar avisos de SmartScreen. Para una versión firmada, [verifica también la firma y el editor](docs/firma-windows.md). Si no coincide el hash o la firma anunciada, o si Windows bloquea la instalación, detente. No desactives protecciones del sistema. Instala por usuario en un equipo personal autorizado.

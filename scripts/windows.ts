@@ -24,25 +24,31 @@ function check(mode: 'Preflight' | 'Verify') {
   execFileSync('pwsh', ['-NoProfile', '-NonInteractive', '-File', 'scripts/authenticode.ps1', mode], {stdio: 'inherit'})
 }
 
+export function localConfig(): Configuration {
+  return { directories: { output: 'release/local' }, win: { target: 'dir' }, publish: null }
+}
+
 async function main(mode: string) {
-  if (!['signed', 'unsigned', 'verify'].includes(mode)) throw Error('Modo de empaquetado desconocido.')
+  if (!['signed', 'unsigned', 'verify', 'local'].includes(mode)) throw Error('Modo de empaquetado desconocido.')
   if (process.platform !== 'win32') throw Error('Esta operación requiere Windows y PowerShell 7.')
   // No heredar identidades de otros proyectos ni permitir que el builder importe un PFX.
   for (const key of Object.keys(process.env)) {
     if (/^(WIN_)?CSC_/i.test(key)) delete process.env[key]
   }
   process.env.CSC_IDENTITY_AUTO_DISCOVERY = 'false'
-  const config = mode === 'unsigned' ? undefined : signingConfig(process.env.PLANE_SIGNING_THUMBPRINT)
+  const local = mode === 'local'
+  process.env.PLANE_BUILD_CHANNEL = local ? 'local' : 'release'
+  const config = local ? localConfig() : mode === 'unsigned' ? undefined : signingConfig(process.env.PLANE_SIGNING_THUMBPRINT)
   if (mode === 'verify') return check('Verify')
   if (mode === 'signed') {
     if (process.env.ELECTRON_BUILDER_OFFLINE === 'true') throw Error('El sello de tiempo requiere conexión.')
     check('Preflight')
   }
   const npm = process.env.npm_execpath
-  if (!npm) throw Error('Ejecuta este script mediante npm run win o npm run win:unsigned.')
+  if (!npm) throw Error('Ejecuta este script mediante npm run win, win:unsigned o win:local.')
   for (const step of ['build', 'whisper']) execFileSync(process.execPath, [npm, 'run', step], {stdio: 'inherit'})
   const { build, Platform, Arch } = await import('electron-builder')
-  await build({targets: Platform.WINDOWS.createTarget('nsis', Arch.x64), config, publish: 'never'})
+  await build({targets: Platform.WINDOWS.createTarget(local ? 'dir' : 'nsis', Arch.x64), config, publish: 'never'})
   if (mode === 'signed') check('Verify')
 }
 

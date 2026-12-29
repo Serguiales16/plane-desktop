@@ -17,6 +17,7 @@
     "dev": "npm run build && electron . --dev",
     "whisper": "node scripts/whisper.mjs",
     "win": "node scripts/windows.ts signed",
+    "win:local": "node scripts/windows.ts local",
     "win:verify": "node scripts/windows.ts verify",
     "win:unsigned": "node scripts/windows.ts unsigned"
   },

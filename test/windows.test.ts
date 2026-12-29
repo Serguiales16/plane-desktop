@@ -7,7 +7,7 @@ import { getConfig, validateConfiguration } from 'app-builder-lib/out/util/confi
 import { editWindowsResources } from 'app-builder-lib/out/util/resEdit.js'
 import { DebugLogger } from 'builder-util'
 import { NtExecutable, NtExecutableResource, Resource } from 'resedit'
-import { signingConfig } from '../scripts/windows.ts'
+import { localConfig, signingConfig } from '../scripts/windows.ts'
 
 test('El modo firmado requiere huella explícita y firma SHA-256 con sello; el ensayo queda aislado', async () => {
   for (const invalid of [undefined, '', 'editor', 'f'.repeat(39), 'g'.repeat(40)]) {
@@ -98,4 +98,15 @@ test('Las nuevas versiones se publican tras Windows con o sin certificado', asyn
   assert.match(script, /--target "\$SOURCE_SHA"/)
   assert.match(script, /--prerelease/)
   assert.match(script, /Sin firma Authenticode/)
+})
+
+test('El canal local genera solo el directorio x64 y conserva ASAR y los recursos', async () => {
+  const config = await getConfig(process.cwd(), null, localConfig())
+  await validateConfiguration(config, new DebugLogger(false))
+  assert.equal(config.win?.target, 'dir')
+  assert.equal(config.directories?.output, 'release/local')
+  assert.equal(config.asar, true)
+  assert.equal(config.publish, null)
+  assert.equal(config.win?.signExecutable, false)
+  assert.match(JSON.stringify(config.extraResources), /whisper-cli/)
 })

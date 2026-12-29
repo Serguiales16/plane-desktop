@@ -51,6 +51,13 @@ export function Updates({ blocked }: { blocked: boolean }) {
   }
   if (!s)
     return <p role="status">{error || "Consultando la versión instalada…"}</p>;
+  if (s.localBuild) return (
+    <fieldset className="updates">
+      <h2>Plane Desktop · Compilación local</h2>
+      <p>Versión {s.current} · Windows x64</p>
+      <p>Para actualizar, usa Actualizar-Plane.ps1 desde tu repositorio. Esta copia no instala versiones de Releases.</p>
+    </fieldset>
+  );
   const text = {
     idle: "Busca nuevas versiones cuando quieras.",
     current: "Tienes la última versión.",

@@ -142,6 +142,7 @@ export type UpdateAction =
   | "install"
   | "releases";
 export type UpdateStatus = {
+  localBuild?: boolean;
   current: string;
   phase:
     | "idle"
