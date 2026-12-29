@@ -6,6 +6,10 @@ Cliente personal **independiente** de Plane, no oficial. Las alfas anteriores no
 
 [Guía de compilación, actualización y reversión](docs/windows-local.md) · [Prompt para el agente de Windows](docs/agente-windows.md). Usa `Actualizar-Plane.ps1` con un commit revisado. Este canal no usa instalador, no publica y no se actualiza desde Releases. La alternativa de abajo es para el canal de distribución.
 
+## Ajustes locales sin atajo
+
+En la ventana principal abre el avatar → Ajustes del perfil → **Escritorio**. Cuenta, General, Atajos, Voz y Actualizaciones se editan en el propio perfil, sin abrir otra ventana. La vista local aislada comparte el formulario de la bandeja, también con la ventana estrecha. El navegador no muestra esta opción. Requiere el cliente y el frontend compatibles. La web no recibe los valores de configuración ni credenciales.
+
 ## Primer inicio
 
 1. Descarga el instalador y `SHA256SUMS.txt` desde Releases del repositorio oficial del cliente. Compara `Get-FileHash .\Plane-Desktop-*-x64*.exe -Algorithm SHA256` con el hash publicado. Las versiones `-unsigned.exe` se identifican como no firmadas y pueden mostrar avisos de SmartScreen. Para una versión firmada, [verifica también la firma y el editor](docs/firma-windows.md). Si no coincide el hash o la firma anunciada, o si Windows bloquea la instalación, detente. No desactives protecciones del sistema. Instala por usuario en un equipo personal autorizado.

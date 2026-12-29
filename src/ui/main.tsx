@@ -42,6 +42,8 @@ const headings: Record<Page, string> = {
   settings: "Ajustes",
   offline: "Sin conexión",
 };
+const inline = location.hash === "#profile-settings";
+if (inline) document.documentElement.classList.add("profile-settings");
 const root = createRoot(document.getElementById("root")!);
 const backlog: EventData[] = [];
 let receive: ((data: EventData) => void) | undefined;
@@ -164,7 +166,7 @@ function App({ snapshot, refresh }: { snapshot: Snapshot; refresh: Refresh }) {
     setBusy(true);
     setError("");
     try {
-      await editor.flush();
+      if (!inline) await editor.flush();
       await api.configure(s, deviceKey);
     } finally {
       lock.current = false;
@@ -275,12 +277,20 @@ function App({ snapshot, refresh }: { snapshot: Snapshot; refresh: Refresh }) {
   useLayoutEffect(() => {
     receive = event;
     for (const data of backlog.splice(0)) event(data);
-    window.addEventListener("keydown", keydown);
+    if (!inline) window.addEventListener("keydown", keydown);
     return () => {
       receive = undefined;
       window.removeEventListener("keydown", keydown);
     };
   });
+  if (inline) return (
+    <>
+      {error && <Notice alert close={() => setError("")}>{error}</Notice>}
+      {warning && <Notice close={() => warn("")}>{warning}</Notice>}
+      <Preferences snapshot={snapshot} report={report} voice={voice} progress={progress}
+        resetProgress={() => setProgress(0)} refresh={refresh} save={save} busy={busy} />
+    </>
+  );
   const view = { snapshot, navigate, open, report };
   return (
     <>

@@ -1,3 +1,4 @@
+import { profileAction } from "./profile-policy.ts";
 import { updateController } from "./update-controller";
 import {
   safeStorage,
@@ -125,6 +126,8 @@ async function afterAccess() {
   } finally { configuring = false }
 }
 const emit = (event: EventData) => {
+  if (ready && (event.action === "refresh" || event.action === "progress"))
+    web?.profileContents?.send("action", event);
   if (ready && !local.isDestroyed()) local.webContents.send("action", event);
 };
 let compact = true;
@@ -309,9 +312,12 @@ async function configure(s: Settings, deviceKey?:string) {
     config = s;
     current = undefined;
     store.put("app", "settings", s);
-    {
+    if (p === old) web.applySettings(config);
+    else {
+      const reopen = !!web.profileContents;
       web.destroy();
       web = new Shell(config, remote(config), local, show, base, afterAccess);
+      if (reopen) web.open();
     }
     if (process.platform === "win32" && app.isPackaged)
       app.setLoginItemSettings({ openAtLogin: s.startup, args: ["--hidden"] });
@@ -330,16 +336,15 @@ function handlers() {
     fn: (...args: z.output<T>) => unknown,
   ) {
     ipcMain.handle(key, async (e, ...args) => {
-      if (
-        e.sender !== local.webContents ||
-        !e.senderFrame ||
-        e.senderFrame !== local.webContents.mainFrame ||
-        e.senderFrame.url !== url
-      )
+      const inline = e.sender === web?.profileContents;
+      if (!e.senderFrame || e.senderFrame !== e.sender.mainFrame ||
+          (inline ? !profileAction(key) || e.senderFrame.url !== url + "#profile-settings"
+                  : e.sender !== local.webContents || e.senderFrame.url !== url))
         throw Error("Origen IPC incorrecto");
       const clean = schema.safeParse(args);
       if (!clean.success) throw Error("Datos no válidos");
       try {
+        if (inline && key === "snapshot") return { ...snapshot(), rows: [], draft: undefined, catalog: {} };
         return await fn(...(clean.data as z.output<T>));
       } catch {
         throw Error(
@@ -490,7 +495,7 @@ function handlers() {
     async (action, size) => {
       let path: string | undefined;
       if (action === "import") {
-        const r = await dialog.showOpenDialog(local, {
+        const r = await dialog.showOpenDialog(web.settingsOwner, {
           properties: ["openFile"],
           filters: [{ name: "Modelo Whisper", extensions: ["bin"] }],
         });
@@ -506,6 +511,7 @@ function handlers() {
     configuring = true;
     try {
       const ses = remote(config);
+      const reopen = !!web.profileContents;
       web.destroy();
       store.remove(profile(), "key");store.remove(profile(),"stt"); config.engine="local";store.put("app","settings",config);
       current = undefined;
@@ -513,6 +519,7 @@ function handlers() {
       await ses.clearStorageData();
       await ses.clearCache();
       web = new Shell(config, ses, local, show, base, afterAccess);
+      if (reopen) web.open();
       emit({ action: "refresh" });
     } finally {
       configuring = false;
@@ -558,15 +565,14 @@ async function boot() {
   wc.on("will-navigate", (e) => e.preventDefault());
   wc.setWindowOpenHandler(() => ({ action: "deny" }));
   wc.on("will-attach-webview", (e) => e.preventDefault());
-  ses.setPermissionCheckHandler(
-    (w, p) =>
-      w === wc && wc.getURL() === url && p === "media" && local.isVisible(),
+  const visibleLocal = (w: Electron.WebContents | null) => !!w && !w.isDestroyed() && (
+    (w === wc && wc.getURL() === url && local.isVisible()) ||
+    (w === web?.profileContents && w.getURL() === url + "#profile-settings" && web.settingsOwner.isVisible() && w.isFocused())
   );
+  ses.setPermissionCheckHandler((w, p) => visibleLocal(w) && p === "media");
   ses.setPermissionRequestHandler((w, p, done, d) =>
     done(
-      w === wc &&
-        wc.getURL() === url &&
-        local.isVisible() &&
+      visibleLocal(w) &&
         p === "media" &&
         "mediaTypes" in d &&
         d.mediaTypes?.length === 1 &&

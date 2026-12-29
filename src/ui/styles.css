@@ -905,3 +905,26 @@ main.capture {
 .update-card strong {
   font-size: 16px;
 }
+
+/* The profile provides its own heading and navigation. */
+.profile-settings {
+  --page: light-dark(#fff, #141515);
+  --gutter: clamp(12px, 4vw, 24px);
+  font-size: 13px;
+}
+.profile-settings #root { max-width: 900px; min-height: 230px; }
+.profile-settings body { overflow: auto; }
+.profile-settings .tabs {
+  flex: none;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-inline: var(--gutter);
+  border-bottom: 1px solid var(--line);
+}
+.profile-settings .tabs button { flex-shrink: 0; min-height: 40px; }
+.profile-settings footer { flex-wrap: wrap; padding-inline: var(--gutter); }
+.profile-settings .settings { padding-block: 18px; }
+@media (max-width: 520px) {
+  .profile-settings .grid { grid-template-columns: minmax(0, 1fr); }
+  .profile-settings .tabs svg { display: none; }
+}

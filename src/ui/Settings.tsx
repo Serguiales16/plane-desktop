@@ -65,7 +65,7 @@ export function Preferences({
   report: Report;
   refresh: Refresh;
   save: (s: Settings, deviceKey?:string) => Promise<void>;
-  open: () => void;
+  open?: () => void;
   voice: Voice;
   progress: number;
   resetProgress: () => void;
@@ -219,9 +219,9 @@ export function Preferences({
                 void api.browserLogin().catch(report).finally(() => setLoginBusy(false));
               }}><ExternalLink aria-hidden />{loginBusy ? "Esperando al navegador…" : "Iniciar sesión en el navegador"}</button>
             )}
-            <button className="outline" onClick={open}>
+            {open && <button className="outline" onClick={open}>
               Abrir Plane
-            </button>
+            </button>}
             {snapshot.settings.origin !== "https://plane.serguialescloud.dev" && (
               <button className="link" onClick={() => void api.external().catch(report)}>
                 <ExternalLink /> Abrir en el navegador

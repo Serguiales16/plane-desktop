@@ -1,3 +1,4 @@
+import { profileBounds } from './profile-policy.ts'
 import { browserLogin, browserLoginTarget, desktopOrigin } from './browser-login.ts'
 import { app, BrowserWindow, dialog, Menu, safeStorage, screen, shell, WebContentsView } from 'electron'
 import { createHash } from 'node:crypto'
@@ -50,7 +51,7 @@ export class Shell {
   private crop?: AbortController
   private signingIn?: AbortController
 
-  constructor(private readonly settings: Settings, private readonly session: Electron.Session,
+  constructor(private settings: Settings, private readonly session: Electron.Session,
     private readonly local: BrowserWindow, private readonly onEvent: (event: EventData) => void,
     private readonly resources: string, private readonly afterAccess: () => Promise<void>) {
     this.origin = httpsUrl(settings.origin)?.origin ?? ''
@@ -86,6 +87,7 @@ export class Shell {
     this.signingIn?.abort()
     this.crop?.abort()
     this.save()
+    this.closeProfile()
     this.main?.destroy()
   }
 
@@ -163,6 +165,37 @@ export class Shell {
     } catch { /* Geometry is optional. Do not log paths or fall back to plaintext. */ }
   }
 
+  private panel?: WebContentsView
+  get profileContents() { return this.panel?.webContents }
+  get settingsOwner() { return this.panel && this.main ? this.main : this.local }
+  applySettings(settings: Settings) { this.settings = settings }
+
+  private closeProfile() {
+    const panel = this.panel
+    this.panel = undefined
+    if (!panel) return
+    if (this.main && !this.main.isDestroyed()) this.main.contentView.removeChildView(panel)
+    if (!panel.webContents.isDestroyed()) panel.webContents.close({waitForBeforeUnload: false})
+  }
+
+  private placeProfile(win: BrowserWindow, bounds: Electron.Rectangle) {
+    if (!this.panel) {
+      const panel = this.panel = new WebContentsView({webPreferences: {
+        ...isolated, partition: 'local-ui', preload: join(__dirname, 'preload.cjs')
+      }})
+      const wc = panel.webContents
+      wc.on('will-frame-navigate', e => e.preventDefault())
+      wc.setWindowOpenHandler(() => ({action:'deny'}))
+      wc.on('will-attach-webview', e => e.preventDefault())
+      const failed = () => { if (this.panel === panel) this.closeProfile() }
+      wc.once('render-process-gone', failed)
+      win.contentView.addChildView(panel)
+      void wc.loadFile(join(__dirname, '../dist/index.html'), {hash:'profile-settings'}).catch(failed)
+    }
+    this.panel.setBounds(bounds)
+    this.panel.setVisible(true)
+  }
+
   private create() {
     const saved = this.restore()
     const display = screen.getAllDisplays().find(d => d.id === saved.display)
@@ -173,8 +206,24 @@ export class Shell {
       minWidth: Math.min(640, work.width), minHeight: Math.min(420, work.height),
       webPreferences: {...isolated, partition: 'plane-recovery'}
     })
-    const view = this.view = new WebContentsView({webPreferences: {...isolated, session: this.session}})
+    const view = this.view = new WebContentsView({webPreferences: {
+      ...isolated, session: this.session,
+      preload: this.origin === desktopOrigin ? join(__dirname, 'profile-preload.cjs') : undefined
+    }})
     const wc = view.webContents
+    wc.ipc.on('profile:bounds', (event, rect: unknown) => {
+      if (this.destroyed || this.offline || this.view !== view || this.origin !== desktopOrigin ||
+          wc.isDestroyed() || event.sender !== wc || event.senderFrame !== wc.mainFrame ||
+          httpsUrl(wc.getURL())?.origin !== desktopOrigin) return
+      if (rect === null) return this.closeProfile()
+      const bounds = profileBounds(rect, wc.getZoomFactor(), win.getContentBounds())
+      if (!bounds) return this.panel?.setVisible(false)
+      if (!this.panel && (!win.isFocused() || !wc.isFocused() || this.signingIn || this.crop)) return
+      this.placeProfile(win, bounds)
+    })
+    wc.on('did-start-navigation', (_event, _url, inPlace, main) => {
+      if (main && !inPlace) this.closeProfile()
+    })
     this.protect(wc, win)
     win.setMenu(null)
     win.contentView.addChildView(view)
@@ -210,6 +259,7 @@ export class Shell {
       else { this.destroy(); app.quit() }
     })
     win.once('closed', () => {
+      this.closeProfile()
       clearTimeout(this.timer)
       screen.off('display-removed', reposition)
       screen.off('display-metrics-changed', reposition)
@@ -246,6 +296,7 @@ export class Shell {
 
   private failed = () => {
     if (this.destroyed) return
+    this.closeProfile()
     this.offline = true
     this.view?.setVisible(false)
     if (this.main?.isFocused()) this.main.webContents.focus()
